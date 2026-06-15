@@ -1,0 +1,102 @@
+import { ChatSession } from "./types";
+
+const NOW = Date.now();
+const minsAgo = (mins: number) => new Date(NOW - mins * 60_000).toISOString();
+
+export const DEMO_SESSIONS: ChatSession[] = [
+  {
+    session_id: "sess_8f3a21",
+    lead_name: "Sarah Johnson",
+    lead_captured: true,
+    lead_phone: "+1 555-0182",
+    lead_email: "sarah.j@example.com",
+    created_at: minsAgo(120),
+    updated_at: minsAgo(2),
+    exchange_count: 3,
+    messages: [
+      { role: "user", content: "Hi, I was in a car accident last week. Can you help me understand my options?", timestamp: minsAgo(120) },
+      { role: "assistant", content: "I'm sorry to hear that. We handle car accident claims and offer a free case evaluation with one of our attorneys. Would you like me to help you schedule a consultation?", timestamp: minsAgo(119) },
+      { role: "user", content: "Yes please, my name is Sarah Johnson and my number is +1 555-0182", timestamp: minsAgo(5) },
+      { role: "assistant", content: "Thanks Sarah! I've noted your details — our team will reach out within 24 hours to schedule your free consultation.", timestamp: minsAgo(4) },
+      { role: "user", content: "Great, thank you!", timestamp: minsAgo(2) },
+    ],
+  },
+  {
+    session_id: "sess_44d9e0",
+    lead_name: null,
+    lead_captured: false,
+    lead_phone: null,
+    lead_email: null,
+    created_at: minsAgo(300),
+    updated_at: minsAgo(35),
+    exchange_count: 2,
+    messages: [
+      { role: "user", content: "What are your office hours?", timestamp: minsAgo(36) },
+      { role: "assistant", content: "Our office is open Monday to Friday, 9 AM to 6 PM. We also offer 24/7 phone consultations for urgent injury cases.", timestamp: minsAgo(35) },
+      { role: "user", content: "Perfect, thanks", timestamp: minsAgo(35) },
+    ],
+  },
+  {
+    session_id: "sess_b27c14",
+    lead_name: "Michael Chen",
+    lead_captured: true,
+    lead_phone: "+1 555-0440",
+    lead_email: null,
+    created_at: minsAgo(180),
+    updated_at: minsAgo(60),
+    exchange_count: 2,
+    messages: [
+      { role: "user", content: "My partner slipped and fell at a grocery store and broke her wrist. What should we do?", timestamp: minsAgo(62) },
+      { role: "assistant", content: "I'm sorry to hear that. Slip and fall injuries can qualify for a premises liability claim — I'd recommend booking a free consultation with one of our attorneys for a proper evaluation.", timestamp: minsAgo(61) },
+      { role: "user", content: "Okay, can you help us book one? Name is Michael Chen", timestamp: minsAgo(61) },
+      { role: "assistant", content: "Absolutely Michael — I've forwarded your request to our intake team. They'll contact you shortly.", timestamp: minsAgo(60) },
+    ],
+  },
+  {
+    session_id: "sess_19ffa3",
+    lead_name: null,
+    lead_captured: false,
+    lead_phone: null,
+    lead_email: null,
+    created_at: minsAgo(200),
+    updated_at: minsAgo(180),
+    exchange_count: 2,
+    messages: [
+      { role: "user", content: "Do you work on a contingency fee basis?", timestamp: minsAgo(182) },
+      { role: "assistant", content: "Yes! We work on a contingency fee basis — you don't pay any attorney fees unless we win your case. Would you like to share more details about your case?", timestamp: minsAgo(181) },
+      { role: "user", content: "Just checking for now, thanks", timestamp: minsAgo(181) },
+      { role: "assistant", content: "No problem at all — feel free to reach out anytime you're ready to discuss your case.", timestamp: minsAgo(180) },
+    ],
+  },
+  {
+    session_id: "sess_e02bd7",
+    lead_name: "Amelia Davis",
+    lead_captured: true,
+    lead_phone: null,
+    lead_email: "amelia.davis@example.com",
+    created_at: minsAgo(900),
+    updated_at: minsAgo(720),
+    exchange_count: 2,
+    messages: [
+      { role: "user", content: "I'd like more information about filing a workers' compensation claim", timestamp: minsAgo(722) },
+      { role: "assistant", content: "Of course! Our team can help you file a workers' compensation claim and handle any disputes with your employer's insurance carrier. We can also review your case for free.", timestamp: minsAgo(721) },
+      { role: "user", content: "I'm Amelia Davis, email amelia.davis@example.com — please send me more info", timestamp: minsAgo(721) },
+      { role: "assistant", content: "Thanks Amelia! I've sent a request to our team — expect an email with more details within the day.", timestamp: minsAgo(720) },
+    ],
+  },
+  {
+    session_id: "sess_5c0a88",
+    lead_name: null,
+    lead_captured: false,
+    lead_phone: null,
+    lead_email: null,
+    created_at: minsAgo(1450),
+    updated_at: minsAgo(1440),
+    exchange_count: 1,
+    messages: [
+      { role: "user", content: "Hello", timestamp: minsAgo(1441) },
+      { role: "assistant", content: "Hello! I'm Gina, your BayAI assistant 👋 How can I help you today?", timestamp: minsAgo(1440) },
+      { role: "user", content: "Just browsing for now, thanks", timestamp: minsAgo(1440) },
+    ],
+  },
+];
