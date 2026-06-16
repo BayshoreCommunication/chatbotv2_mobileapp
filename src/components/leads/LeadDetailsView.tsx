@@ -8,13 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
-import {
-  ChevronLeftIcon,
-  EnvelopeIcon,
-  FileIcon,
-  PhoneIcon,
-  TrashIcon,
-} from "./icons";
+import { ChevronLeftIcon, EnvelopeIcon, FileIcon, PhoneIcon, RefreshIcon } from "./icons";
 import { Lead } from "./types";
 
 function getInitials(name: string | null): string {
@@ -67,8 +61,11 @@ export function LeadDetailsView({
         <Text style={[s.headerTitle, { color: colors.text }]} numberOfLines={1}>
           Lead Details
         </Text>
-        <Pressable onPress={onDelete} style={s.iconBtn} hitSlop={8}>
-          <TrashIcon color={colors.danger} />
+        <Pressable
+          style={[s.iconBtn, { backgroundColor: colors.surface }]}
+          hitSlop={8}
+        >
+          <RefreshIcon color={colors.textMuted} />
         </Pressable>
       </View>
 
@@ -215,7 +212,13 @@ const s = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
   },
-  iconBtn: { padding: 8 },
+  iconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   headerTitle: { fontSize: 16, fontWeight: "800" },
 
   scroll: { padding: 20, paddingBottom: 100 },

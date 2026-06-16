@@ -153,7 +153,7 @@ export function LeadsView() {
               style={[s.iconBtn, { backgroundColor: colors.surface }]}
               hitSlop={8}
             >
-              <RefreshIcon color={colors.text} />
+              <RefreshIcon color={colors.textMuted} />
             </Pressable>
          
           </View>
@@ -274,9 +274,9 @@ const s = StyleSheet.create({
   headerTitle: { fontSize: 20, fontWeight: "800" },
   headerSubtitle: { fontSize: 12, marginTop: 2 },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
   },

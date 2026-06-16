@@ -1,5 +1,6 @@
 import { useTheme } from "@/theme";
-import { useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   LayoutChangeEvent,
@@ -147,6 +148,16 @@ export default function HomeScreen() {
   const [selectedPeriod, setSelectedPeriod] = useState<"year" | "last-year">("year");
   const [selectedTab, setSelectedTab] = useState<"total-chat" | "total-visitors">("total-chat");
 
+  // Incremented every time this screen comes into focus (splash→dashboard,
+  // login→dashboard, tab switch back, etc.). The chart uses this to know
+  // when to play the grow-from-bottom animation.
+  const [chartAnimKey, setChartAnimKey] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      setChartAnimKey((k) => k + 1);
+    }, []),
+  );
+
   // Animated sliding underline for the chart tabs
   const tabLayoutsRef = useRef<Record<"total-chat" | "total-visitors", { x: number; width: number }>>({
     "total-chat": { x: 0, width: 0 },
@@ -175,18 +186,17 @@ export default function HomeScreen() {
     ]).start();
   }, [selectedTab, underlineX, underlineW]);
 
-  // Crossfade the chart whenever the selected tab or period changes
-  const chartOpacity = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    chartOpacity.setValue(0);
-    Animated.timing(chartOpacity, { toValue: 1, duration: 280, useNativeDriver: true }).start();
-  }, [selectedTab, selectedPeriod, chartOpacity]);
-
   const chartSource = selectedPeriod === "year" ? CHART_THIS_YEAR : CHART_LAST_YEAR;
-  const chartData: ChartPoint[] = chartSource.map((b) => ({
-    label: b.label,
-    value: selectedTab === "total-chat" ? b.chats : b.visitors,
-  }));
+  // useMemo keeps chartData reference stable between unrelated re-renders so
+  // the chart's useEffect only fires when the selection actually changes.
+  const chartData = useMemo<ChartPoint[]>(
+    () =>
+      chartSource.map((b) => ({
+        label: b.label,
+        value: selectedTab === "total-chat" ? b.chats : b.visitors,
+      })),
+    [chartSource, selectedTab],
+  );
 
   const stats = [
     {
@@ -321,9 +331,7 @@ export default function HomeScreen() {
             </Pressable>
           </View>
 
-          <Animated.View style={{ opacity: chartOpacity }}>
-            <AnalyticsLineChart data={chartData} color={colors.primary} />
-          </Animated.View>
+          <AnalyticsLineChart animKey={chartAnimKey} data={chartData} color={colors.primary} />
         </View>
 
         {/* ── Notifications ── */}
