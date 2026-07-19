@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Animated,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -28,19 +29,55 @@ function formatTimestamp(value: string | null): string {
   return dt.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
+function TypingDot({ delay }: { delay: number }) {
+  const { colors } = useTheme();
+  const y = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(delay),
+        Animated.timing(y, { toValue: -4, duration: 250, useNativeDriver: true }),
+        Animated.timing(y, { toValue: 0, duration: 250, useNativeDriver: true }),
+        Animated.delay(500 - delay),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [delay, y]);
+
+  return (
+    <Animated.View
+      style={[s.typingDot, { backgroundColor: colors.textMuted, transform: [{ translateY: y }] }]}
+    />
+  );
+}
+
 export function ChatConversationView({
   session,
+  isAiTyping,
   onBack,
+  onToggleTakeover,
+  onSendOwnerReply,
 }: {
   session: ChatSession;
+  isAiTyping: boolean;
   onBack: () => void;
+  onToggleTakeover: (sessionId: string, active: boolean) => Promise<boolean>;
+  onSendOwnerReply: (
+    sessionId: string,
+    content: string,
+  ) => Promise<{ ok: boolean; timestamp?: string }>;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { setHidden } = useTabBarVisibility();
   const [isTakeover, setIsTakeover] = useState(false);
+  const [isSending, setIsSending] = useState(false);
   const [replyText, setReplyText] = useState("");
-  const [messages, setMessages] = useState<ChatMessage[]>(session.messages);
+  // Owner-sent replies aren't echoed back over the dashboard websocket, so we
+  // track them locally and append to the real session messages for display.
+  const [localOwnerMessages, setLocalOwnerMessages] = useState<ChatMessage[]>([]);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -57,17 +94,43 @@ export function ChatConversationView({
     };
   }, []);
 
+  // Reset per-session local state when switching conversations
+  useEffect(() => {
+    setLocalOwnerMessages([]);
+    setIsTakeover(false);
+    setReplyText("");
+  }, [session.session_id]);
+
+  const messages = useMemo<ChatMessage[]>(
+    () => [...session.messages, ...localOwnerMessages],
+    [session.messages, localOwnerMessages],
+  );
+
   const title = getTitle(session);
-  const canSend = replyText.trim().length > 0;
+  const canSend = replyText.trim().length > 0 && !isSending;
   const inputBottomSpace = keyboardVisible ? 10 : Math.max(insets.bottom, 6);
 
-  const handleSend = () => {
+  const handleToggleTakeover = async () => {
+    const next = !isTakeover;
+    const ok = await onToggleTakeover(session.session_id, next);
+    if (ok) setIsTakeover(next);
+  };
+
+  const handleSend = async () => {
     if (!canSend) return;
-    setMessages((prev) => [
-      ...prev,
-      { role: "assistant", content: replyText.trim(), timestamp: new Date().toISOString(), source: "human" },
-    ]);
+    const content = replyText.trim();
     setReplyText("");
+    setIsSending(true);
+    const result = await onSendOwnerReply(session.session_id, content);
+    if (result.ok) {
+      setLocalOwnerMessages((prev) => [
+        ...prev,
+        { role: "assistant", content, timestamp: result.timestamp ?? new Date().toISOString(), source: "human" },
+      ]);
+    } else {
+      setReplyText(content);
+    }
+    setIsSending(false);
   };
 
   return (
@@ -93,7 +156,7 @@ export function ChatConversationView({
           )}
         </View>
         <Pressable
-          onPress={() => setIsTakeover((v) => !v)}
+          onPress={handleToggleTakeover}
           style={[
             s.takeoverBtn,
             { backgroundColor: isTakeover ? colors.warning + "22" : colors.surface },
@@ -153,6 +216,17 @@ export function ChatConversationView({
         {messages.length === 0 && (
           <Text style={[s.emptyText, { color: colors.textMuted }]}>No messages in this session.</Text>
         )}
+
+        {/* AI typing indicator */}
+        {isAiTyping && (
+          <View style={[s.msgRow, s.msgRowRight]}>
+            <View style={[s.bubble, s.assistantBubble, { backgroundColor: colors.surface, borderColor: colors.border, flexDirection: "row", gap: 4 }]}>
+              <TypingDot delay={0} />
+              <TypingDot delay={150} />
+              <TypingDot delay={300} />
+            </View>
+          </View>
+        )}
       </ScrollView>
 
       {/* Reply input — only while Take Over is active */}
@@ -166,6 +240,7 @@ export function ChatConversationView({
             style={[s.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
             multiline
             textAlignVertical="top"
+            editable={!isSending}
           />
           <Pressable
             onPress={handleSend}
@@ -227,6 +302,7 @@ const s = StyleSheet.create({
   userBubble: { borderBottomLeftRadius: 4 },
   assistantBubble: { borderBottomRightRadius: 4, borderWidth: 1 },
   bubbleText: { fontSize: 14, lineHeight: 20 },
+  typingDot: { width: 7, height: 7, borderRadius: 3.5 },
 
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   metaRowLeft: { alignSelf: "flex-start" },

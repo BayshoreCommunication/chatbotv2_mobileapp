@@ -94,24 +94,12 @@ export default function SettingsScreen() {
         </Pressable>
 
         {/* About */}
-        <View
-          style={[
-            s.card,
-            {
-              backgroundColor: colors.primaryLight,
-              borderColor: colors.primary + "55",
-              borderWidth: 1,
-            },
-          ]}
+        <Text
+          variant="caption"
+          style={{ color: colors.textMuted, textAlign: "center", marginTop: 4 }}
         >
-          <Text style={{ fontSize: 22, marginBottom: 6 }}>👩‍⚕️</Text>
-          <Text variant="h3" style={{ color: colors.primary, marginBottom: 4 }}>
-            BayAI App
-          </Text>
-          <Text variant="caption" style={{ color: colors.secondary }}>
-            Version 1.0.0 · bayshorecommunication.com
-          </Text>
-        </View>
+          BayAI App · Version 1.0.0
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );

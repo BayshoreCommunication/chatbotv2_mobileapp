@@ -1,5 +1,8 @@
+import { useAuth } from "@/store/AuthContext";
 import { useTheme } from "@/theme";
-import { useState } from "react";
+import { getLeads, deleteLead, setLeadContacted } from "@/lib/leads";
+import { useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   FlatList,
@@ -10,9 +13,8 @@ import {
   View,
 } from "react-native";
 import { LeadDetailsView } from "./LeadDetailsView";
-import { DEMO_LEADS } from "./demoData";
+import { SkeletonBlock } from "@/components/Skeleton";
 import {
-  DownloadIcon,
   EnvelopeIcon,
   FileIcon,
   PhoneIcon,
@@ -38,13 +40,43 @@ function formatDate(value: string): string {
 
 export function LeadsView() {
   const { colors } = useTheme();
-  const [leads, setLeads] = useState<Lead[]>(DEMO_LEADS);
+  const { accessToken } = useAuth();
+  const { leadId: deepLinkLeadId } = useLocalSearchParams<{ leadId?: string }>();
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
 
-  const handleRefresh = () => {
+  // Opened via a tapped push notification (?leadId=...) — jump straight to
+  // that lead once the list has loaded.
+  useEffect(() => {
+    if (deepLinkLeadId && leads.some((l) => l.id === deepLinkLeadId)) {
+      setSelectedLeadId(deepLinkLeadId);
+    }
+  }, [deepLinkLeadId, leads]);
+
+  const fetchLeads = useCallback(async () => {
+    if (!accessToken) return;
+    const res = await getLeads(accessToken);
+    if (res.ok) {
+      setLeads(res.data);
+    } else {
+      Alert.alert("Failed to load leads", res.message);
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
+      await fetchLeads();
+      setLoading(false);
+    })();
+  }, [fetchLeads]);
+
+  const handleRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 700);
+    await fetchLeads();
+    setRefreshing(false);
   };
 
   const handleDelete = (id: string, after?: () => void) => {
@@ -53,23 +85,33 @@ export function LeadsView() {
       {
         text: "Delete",
         style: "destructive",
-        onPress: () => {
-          setLeads((prev) => prev.filter((lead) => lead.id !== id));
+        onPress: async () => {
+          const prev = leads;
+          setLeads((cur) => cur.filter((lead) => lead.id !== id));
           after?.();
+          if (!accessToken) return;
+          const res = await deleteLead(accessToken, id);
+          if (!res.ok) {
+            setLeads(prev);
+            Alert.alert("Failed to delete lead", res.message);
+          }
         },
       },
     ]);
   };
 
-  const handleDownload = () => {
-    if (leads.length === 0) {
-      Alert.alert("Nothing to export", "There are no leads to download yet.");
-      return;
-    }
-    Alert.alert(
-      "Export started",
-      `Preparing a CSV for ${leads.length} lead${leads.length === 1 ? "" : "s"}…`,
+  const handleToggleContacted = async (lead: Lead, next: boolean) => {
+    if (!accessToken || next === lead.is_contacted) return;
+    setLeads((cur) =>
+      cur.map((l) => (l.id === lead.id ? { ...l, is_contacted: next } : l)),
     );
+    const res = await setLeadContacted(accessToken, lead.id, next);
+    if (!res.ok) {
+      setLeads((cur) =>
+        cur.map((l) => (l.id === lead.id ? { ...l, is_contacted: !next } : l)),
+      );
+      Alert.alert("Failed to update lead", res.message);
+    }
   };
 
   const totalLeads = leads.length;
@@ -122,7 +164,47 @@ export function LeadsView() {
         onDelete={() =>
           handleDelete(selectedLead.id, () => setSelectedLeadId(null))
         }
+        onToggleContacted={(next) => handleToggleContacted(selectedLead, next)}
       />
+    );
+  }
+
+  if (loading) {
+    return (
+      <View style={s.scroll}>
+        <View style={s.headerRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.headerTitle, { color: colors.text }]}>Leads</Text>
+            <Text style={[s.headerSubtitle, { color: colors.textMuted }]}>
+              Visitor contacts captured by your chatbot
+            </Text>
+          </View>
+        </View>
+        <View style={s.statsGrid}>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <View
+              key={i}
+              style={[s.statCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+            >
+              <SkeletonBlock style={{ width: 36, height: 36, borderRadius: 10, marginBottom: 10 }} />
+              <SkeletonBlock style={{ width: 40, height: 22, marginBottom: 6 }} />
+              <SkeletonBlock style={{ width: 80, height: 12 }} />
+            </View>
+          ))}
+        </View>
+        {Array.from({ length: 4 }).map((_, i) => (
+          <View
+            key={i}
+            style={[s.leadCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+          >
+            <SkeletonBlock style={{ width: 42, height: 42, borderRadius: 21 }} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <SkeletonBlock style={{ width: "50%", height: 14 }} />
+              <SkeletonBlock style={{ width: "70%", height: 12 }} />
+            </View>
+          </View>
+        ))}
+      </View>
     );
   }
 
@@ -202,10 +284,15 @@ export function LeadsView() {
             },
           ]}
         >
-          <View style={[s.avatar, { backgroundColor: colors.primaryLight }]}>
-            <Text style={[s.avatarText, { color: colors.primary }]}>
-              {getInitials(item.name)}
-            </Text>
+          <View style={s.avatarWrap}>
+            <View style={[s.avatar, { backgroundColor: colors.primaryLight }]}>
+              <Text style={[s.avatarText, { color: colors.primary }]}>
+                {getInitials(item.name)}
+              </Text>
+            </View>
+            {item.is_contacted && (
+              <View style={[s.contactedDot, { backgroundColor: colors.success, borderColor: colors.surfaceElevated }]} />
+            )}
           </View>
           <View style={s.leadBody}>
             <Text
@@ -230,6 +317,11 @@ export function LeadsView() {
               >
                 {item.phone || "No phone"}
               </Text>
+              {item.appointment_time && (
+                <View style={[s.apptPill, { backgroundColor: colors.primaryLight }]}>
+                  <Text style={[s.apptPillText, { color: colors.primary }]}>Appointment</Text>
+                </View>
+              )}
               <Text style={[s.leadDate, { color: colors.textMuted }]}>
                 {formatDate(item.created_at)}
               </Text>
@@ -317,6 +409,7 @@ const s = StyleSheet.create({
     padding: 12,
     marginBottom: 10,
   },
+  avatarWrap: { position: "relative" },
   avatar: {
     width: 42,
     height: 42,
@@ -325,15 +418,26 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   avatarText: { fontSize: 14, fontWeight: "800" },
+  contactedDot: {
+    position: "absolute",
+    bottom: -1,
+    right: -1,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+  },
   leadBody: { flex: 1 },
   leadName: { fontSize: 14, fontWeight: "700", marginBottom: 3 },
   leadMeta: { fontSize: 12, marginBottom: 4 },
   leadFooter: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 8,
   },
-  leadPhone: { fontSize: 11, flex: 1, marginRight: 8 },
+  leadPhone: { fontSize: 11, flex: 1 },
+  apptPill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  apptPillText: { fontSize: 10, fontWeight: "700" },
   leadDate: { fontSize: 11 },
   deleteBtn: { padding: 6 },
 

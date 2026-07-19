@@ -37,7 +37,13 @@
         }
       ],
       "expo-asset",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#1447E6"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

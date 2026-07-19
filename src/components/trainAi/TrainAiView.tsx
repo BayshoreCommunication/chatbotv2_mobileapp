@@ -1,7 +1,18 @@
+import { useAuth } from "@/store/AuthContext";
 import { useTheme } from "@/theme";
-import { ReactNode, useState } from "react";
 import {
+  fillMissingInfo,
+  getKnowledgeStatus,
+  getMissingInfo,
+  trainKnowledgeBase,
+} from "@/lib/knowledgeBase";
+import { getUserProfile } from "@/lib/userProfile";
+import { SkeletonBlock } from "@/components/Skeleton";
+import { ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  ActivityIndicator,
   Alert,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,21 +20,18 @@ import {
   TextInput,
   View,
 } from "react-native";
-import {
-  COMPANY_TYPE_OPTIONS,
-  DEMO_MISSING_INFO,
-  DEMO_PROFILE,
-  DEMO_STATUS,
-} from "./demoData";
+import { COMPANY_TYPE_OPTIONS } from "@/constants/companyTypes";
 import {
   BuildingIcon,
+  CheckIcon,
+  ChevronDownIcon,
   ClockIcon,
   FileIcon,
   GlobeIcon,
   RefreshIcon,
   SparkleIcon,
 } from "./icons";
-import { MissingInfoItem, TrainStatus } from "./types";
+import { CompanyProfile, MissingInfoItem, TrainStatus } from "./types";
 
 function formatCompanyType(value: string): string {
   return (
@@ -52,96 +60,226 @@ function scoreTone(score: number): { bg: string; text: string; label: string } {
 
 export function TrainAiView() {
   const { colors } = useTheme();
-  const [status, setStatus] = useState<TrainStatus>(DEMO_STATUS);
-  const [missingInfo, setMissingInfo] =
-    useState<MissingInfoItem[]>(DEMO_MISSING_INFO);
-  const [overrides, setOverrides] = useState<Record<string, string>>({});
-  const [retraining, setRetraining] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const { user, accessToken } = useAuth();
+  const companyId = user?.id ?? null;
 
-  const updatesLeft = status.update_limit - status.update_count;
-  const tone = scoreTone(status.quality_score);
+  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<TrainStatus | null>(null);
+  const [missingInfo, setMissingInfo] = useState<MissingInfoItem[]>([]);
+  const [form, setForm] = useState<CompanyProfile>({
+    companyName: "",
+    companyType: "other",
+    websiteUrl: "",
+  });
+  const [typeMenuOpen, setTypeMenuOpen] = useState(false);
+  const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const [savingMissing, setSavingMissing] = useState(false);
+  const [training, setTraining] = useState(false);
+  const [trainError, setTrainError] = useState<string | null>(null);
+
+  const fetchAll = useCallback(async () => {
+    if (!companyId || !accessToken) return;
+    const [profileRes, statusRes, missingRes] = await Promise.all([
+      getUserProfile(accessToken),
+      getKnowledgeStatus(accessToken, companyId),
+      getMissingInfo(accessToken, companyId),
+    ]);
+    if (profileRes.ok) {
+      setForm({
+        companyName: profileRes.data.companyName || "",
+        companyType: profileRes.data.companyType || "other",
+        websiteUrl: profileRes.data.website || "",
+      });
+    }
+    if (statusRes.ok) setStatus(statusRes.data);
+    if (missingRes.ok) setMissingInfo(missingRes.data.missing_info);
+  }, [companyId, accessToken]);
+
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
+      await fetchAll();
+      setLoading(false);
+    })();
+  }, [fetchAll]);
+
+  const isTrained = status?.is_trained ?? false;
+  const updatesLeft = status ? status.update_limit - status.update_count : null;
+  const tone = scoreTone(status?.quality_score ?? 0);
   const filledItems = missingInfo.filter(
     (item) => (overrides[item.key] ?? "").trim().length > 0,
   );
+  const trainingDisabled =
+    training || !form.companyName.trim() || !form.websiteUrl.trim();
 
-  const handleRefresh = () => {
-    setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 700);
-  };
+  const handleTrain = async () => {
+    if (!companyId || !accessToken) return;
+    setTrainError(null);
 
-  const handleRetrain = () => {
-    if (updatesLeft <= 0) {
+    if (!form.companyName.trim()) {
+      setTrainError("Company name is required.");
+      return;
+    }
+    if (!form.websiteUrl.trim()) {
+      setTrainError("Website URL is required.");
+      return;
+    }
+    try {
+      new URL(form.websiteUrl.trim());
+    } catch {
+      setTrainError("Please enter a valid website URL, e.g. https://example.com.");
+      return;
+    }
+    if (isTrained && updatesLeft !== null && updatesLeft <= 0) {
       Alert.alert(
         "Limit reached",
         "You've used all retraining runs for this plan.",
       );
       return;
     }
-    setRetraining(true);
-    setTimeout(() => {
-      setStatus((prev) => ({
-        ...prev,
-        quality_score: Math.min(100, prev.quality_score + 2.5),
-        entries_stored: prev.entries_stored + 6,
-        pages_crawled: prev.pages_crawled + 1,
-        update_count: prev.update_count + 1,
-        last_updated: new Date().toISOString(),
-      }));
-      setRetraining(false);
-      Alert.alert(
-        "Retraining complete",
-        "Your knowledge base has been refreshed.",
-      );
-    }, 1200);
+
+    setTraining(true);
+    const res = await trainKnowledgeBase(
+      accessToken,
+      companyId,
+      form.websiteUrl.trim(),
+      form.companyName.trim(),
+      form.companyType || "other",
+    );
+    setTraining(false);
+
+    if (!res.ok) {
+      setTrainError(res.message);
+      return;
+    }
+
+    setMissingInfo(res.data.missing_info ?? []);
+    const statusRes = await getKnowledgeStatus(accessToken, companyId);
+    if (statusRes.ok) setStatus(statusRes.data);
+
+    Alert.alert(
+      isTrained ? "Retraining complete" : "Training complete",
+      "Your knowledge base has been updated.",
+    );
   };
 
-  const handleConfirmMissing = () => {
-    if (filledItems.length === 0) return;
-    setMissingInfo((prev) =>
-      prev.filter((item) => !(overrides[item.key] ?? "").trim()),
-    );
+  const handleConfirmMissing = async () => {
+    if (!companyId || !accessToken || filledItems.length === 0) return;
+    setSavingMissing(true);
+    const payload = filledItems.map((item) => ({
+      key: item.key,
+      label: item.label,
+      content: (overrides[item.key] ?? "").trim(),
+    }));
+    const res = await fillMissingInfo(accessToken, companyId, payload);
+    setSavingMissing(false);
+
+    if (!res.ok) {
+      Alert.alert("Failed to save", res.message);
+      return;
+    }
+    setMissingInfo(res.data.remaining_missing ?? []);
     setOverrides({});
     Alert.alert(
       "Saved",
-      `${filledItems.length} detail${filledItems.length === 1 ? "" : "s"} added to your knowledge base.`,
+      res.data.message ||
+        `${filledItems.length} detail${filledItems.length === 1 ? "" : "s"} added to your knowledge base.`,
     );
   };
 
-  const stats = [
-    {
-      title: "Facts Stored",
-      value: status.entries_stored,
-      subtitle: "Knowledge entries saved",
-      Icon: FileIcon,
-      tint: colors.primaryLight,
-      iconColor: colors.primary,
-    },
-    {
-      title: "Pages Crawled",
-      value: status.pages_crawled,
-      subtitle: "Website pages processed",
-      Icon: GlobeIcon,
-      tint: "#DCFCE7",
-      iconColor: "#16A34A",
-    },
-    {
-      title: "Runs Left",
-      value: `${updatesLeft}/${status.update_limit}`,
-      subtitle: "Retraining runs available",
-      Icon: RefreshIcon,
-      tint: "#F3E8FF",
-      iconColor: "#9333EA",
-    },
-    {
-      title: "Last Updated",
-      value: formatDate(status.last_updated),
-      subtitle: "Most recent training run",
-      Icon: ClockIcon,
-      tint: "#FFEDD5",
-      iconColor: "#EA580C",
-    },
-  ];
+  const stats = status
+    ? [
+        {
+          title: "Facts Stored",
+          value: status.entries_stored,
+          subtitle: "Knowledge entries saved",
+          Icon: FileIcon,
+          tint: colors.primaryLight,
+          iconColor: colors.primary,
+        },
+        {
+          title: "Pages Crawled",
+          value: status.pages_crawled,
+          subtitle: "Website pages processed",
+          Icon: GlobeIcon,
+          tint: "#DCFCE7",
+          iconColor: "#16A34A",
+        },
+        {
+          title: "Runs Left",
+          value: `${updatesLeft ?? 0}/${status.update_limit}`,
+          subtitle: "Retraining runs available",
+          Icon: RefreshIcon,
+          tint: "#F3E8FF",
+          iconColor: "#9333EA",
+        },
+        {
+          title: "Last Updated",
+          value: formatDate(status.last_updated),
+          subtitle: "Most recent training run",
+          Icon: ClockIcon,
+          tint: "#FFEDD5",
+          iconColor: "#EA580C",
+        },
+      ]
+    : [];
+
+  if (loading) {
+    return (
+      <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+        <View style={s.headerRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.headerTitle, { color: colors.text }]}>Train AI</Text>
+            <Text style={[s.headerSubtitle, { color: colors.textMuted }]}>
+              Keep your chatbot's knowledge base up to date
+            </Text>
+          </View>
+        </View>
+        <SkeletonBlock style={{ width: 130, height: 26, borderRadius: 999, marginBottom: 16 }} />
+
+        <View style={s.statsGrid}>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <View
+              key={i}
+              style={[s.statCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+            >
+              <SkeletonBlock style={{ width: 36, height: 36, borderRadius: 10, marginBottom: 10 }} />
+              <SkeletonBlock style={{ width: 40, height: 22, marginBottom: 6 }} />
+              <SkeletonBlock style={{ width: 80, height: 12 }} />
+            </View>
+          ))}
+        </View>
+
+        <View style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+          <SkeletonBlock style={{ width: 160, height: 16, marginBottom: 8 }} />
+          <SkeletonBlock style={{ width: "90%", height: 12, marginBottom: 4 }} />
+          <SkeletonBlock style={{ width: "60%", height: 12, marginBottom: 14 }} />
+          <View style={s.progressRow}>
+            <SkeletonBlock style={{ width: 90, height: 12 }} />
+            <SkeletonBlock style={{ width: 40, height: 12 }} />
+          </View>
+          <SkeletonBlock style={{ width: "100%", height: 8, borderRadius: 4, marginBottom: 14 }} />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <SkeletonBlock style={{ width: 70, height: 22, borderRadius: 999 }} />
+            <SkeletonBlock style={{ width: 90, height: 22, borderRadius: 999 }} />
+            <SkeletonBlock style={{ width: 60, height: 22, borderRadius: 999 }} />
+          </View>
+        </View>
+
+        <View style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+          <SkeletonBlock style={{ width: 150, height: 16, marginBottom: 12 }} />
+          {Array.from({ length: 3 }).map((_, i) => (
+            <View key={i} style={s.detailRow}>
+              <SkeletonBlock style={{ width: 18, height: 18, borderRadius: 4 }} />
+              <SkeletonBlock style={{ width: 60, height: 12 }} />
+              <View style={{ flex: 1 }} />
+              <SkeletonBlock style={{ width: 110, height: 12 }} />
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView
@@ -157,124 +295,222 @@ export function TrainAiView() {
         </View>
       </View>
 
-      <View style={[s.scoreBadge, { backgroundColor: tone.bg }]}>
-        <Text style={[s.scoreText, { color: tone.text }]}>
-          {status.quality_score.toFixed(1)} / 100 · {tone.label}
-        </Text>
-      </View>
+      {!isTrained ? (
+        // ── Not yet trained — core "start training" form ──
+        <View
+          style={[
+            s.card,
+            { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[s.cardTitle, { color: colors.text }]}>
+            Train your knowledge base
+          </Text>
+          <Text style={[s.cardDescription, { color: colors.textMuted }]}>
+            Your AI hasn't been trained yet. Enter your details below to build
+            it from your company website.
+          </Text>
 
-      <View style={s.statsGrid}>
-        {stats.map((stat) => (
-          <View
-            key={stat.title}
+          <View style={s.missingField}>
+            <Text style={[s.inputLabel, { color: colors.textMuted }]}>
+              Company name
+            </Text>
+            <TextInput
+              value={form.companyName}
+              onChangeText={(text) => setForm((prev) => ({ ...prev, companyName: text }))}
+              placeholder="Your company name"
+              placeholderTextColor={colors.textMuted}
+              editable={!training}
+              style={[
+                s.formInput,
+                { borderColor: colors.border, backgroundColor: colors.background, color: colors.text },
+              ]}
+            />
+          </View>
+
+          <View style={s.missingField}>
+            <Text style={[s.inputLabel, { color: colors.textMuted }]}>
+              Company type
+            </Text>
+            <Pressable
+              onPress={() => setTypeMenuOpen(true)}
+              disabled={training}
+              style={[
+                s.formInput,
+                s.dropdownField,
+                { borderColor: colors.border, backgroundColor: colors.background },
+              ]}
+            >
+              <Text style={{ color: colors.text, fontSize: 14 }}>
+                {formatCompanyType(form.companyType)}
+              </Text>
+              <ChevronDownIcon color={colors.textMuted} />
+            </Pressable>
+          </View>
+
+          <View style={s.missingField}>
+            <Text style={[s.inputLabel, { color: colors.textMuted }]}>
+              Company website
+            </Text>
+            <TextInput
+              value={form.websiteUrl}
+              onChangeText={(text) => setForm((prev) => ({ ...prev, websiteUrl: text }))}
+              placeholder="https://example.com"
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              editable={!training}
+              style={[
+                s.formInput,
+                { borderColor: colors.border, backgroundColor: colors.background, color: colors.text },
+              ]}
+            />
+          </View>
+
+          {trainError ? (
+            <View style={[s.errorBox, { backgroundColor: colors.danger + "15" }]}>
+              <Text style={[s.errorText, { color: colors.danger }]}>{trainError}</Text>
+            </View>
+          ) : null}
+
+          <Pressable
+            onPress={handleTrain}
+            disabled={trainingDisabled}
             style={[
-              s.statCard,
+              s.retrainBtn,
+              { backgroundColor: colors.primary, opacity: trainingDisabled ? 0.6 : 1, marginBottom: 0 },
+            ]}
+          >
+            {training ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={s.retrainText}>Start training</Text>
+            )}
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          <View style={[s.scoreBadge, { backgroundColor: tone.bg }]}>
+            <Text style={[s.scoreText, { color: tone.text }]}>
+              {(status?.quality_score ?? 0).toFixed(1)} / 100 · {tone.label}
+            </Text>
+          </View>
+
+          <View style={s.statsGrid}>
+            {stats.map((stat) => (
+              <View
+                key={stat.title}
+                style={[
+                  s.statCard,
+                  {
+                    backgroundColor: colors.surfaceElevated,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <View style={[s.statIconWrap, { backgroundColor: stat.tint }]}>
+                  <stat.Icon color={stat.iconColor} />
+                </View>
+                <Text style={[s.statValue, { color: colors.text }]}>
+                  {stat.value}
+                </Text>
+                <Text style={[s.statTitle, { color: colors.text }]}>
+                  {stat.title}
+                </Text>
+                <Text style={[s.statSubtitle, { color: colors.textMuted }]}>
+                  {stat.subtitle}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <View
+            style={[
+              s.card,
               {
                 backgroundColor: colors.surfaceElevated,
                 borderColor: colors.border,
               },
             ]}
           >
-            <View style={[s.statIconWrap, { backgroundColor: stat.tint }]}>
-              <stat.Icon color={stat.iconColor} />
+            <Text style={[s.cardTitle, { color: colors.text }]}>
+              Knowledge Base Status
+            </Text>
+            <Text style={[s.cardDescription, { color: colors.textMuted }]}>
+              Your AI is trained and ready to answer questions about your business.
+            </Text>
+
+            <View style={s.progressRow}>
+              <Text style={[s.progressLabel, { color: colors.textMuted }]}>
+                Training usage
+              </Text>
+              <Text style={[s.progressValue, { color: colors.text }]}>
+                {status?.update_count ?? 0} / {status?.update_limit ?? 10}
+              </Text>
             </View>
-            <Text style={[s.statValue, { color: colors.text }]}>
-              {stat.value}
-            </Text>
-            <Text style={[s.statTitle, { color: colors.text }]}>
-              {stat.title}
-            </Text>
-            <Text style={[s.statSubtitle, { color: colors.textMuted }]}>
-              {stat.subtitle}
-            </Text>
+            <View style={[s.progressTrack, { backgroundColor: colors.border }]}>
+              <View
+                style={[
+                  s.progressFill,
+                  {
+                    width: `${Math.min(100, ((status?.update_count ?? 0) / (status?.update_limit ?? 10)) * 100)}%`,
+                    backgroundColor: colors.primary,
+                  },
+                ]}
+              />
+            </View>
+
+            {status?.categories && status.categories.length > 0 && (
+              <View style={s.categoryRow}>
+                {status.categories.map((category) => (
+                  <View
+                    key={category}
+                    style={[s.categoryPill, { backgroundColor: colors.surface }]}
+                  >
+                    <Text style={[s.categoryText, { color: colors.textMuted }]}>
+                      {category}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
-        ))}
-      </View>
 
-      <View
-        style={[
-          s.card,
-          {
-            backgroundColor: colors.surfaceElevated,
-            borderColor: colors.border,
-          },
-        ]}
-      >
-        <Text style={[s.cardTitle, { color: colors.text }]}>
-          Knowledge Base Status
-        </Text>
-        <Text style={[s.cardDescription, { color: colors.textMuted }]}>
-          Your AI is trained and ready to answer questions about your business.
-        </Text>
-
-        <View style={s.progressRow}>
-          <Text style={[s.progressLabel, { color: colors.textMuted }]}>
-            Training usage
-          </Text>
-          <Text style={[s.progressValue, { color: colors.text }]}>
-            {status.update_count} / {status.update_limit}
-          </Text>
-        </View>
-        <View style={[s.progressTrack, { backgroundColor: colors.border }]}>
           <View
             style={[
-              s.progressFill,
+              s.card,
               {
-                width: `${Math.min(100, (status.update_count / status.update_limit) * 100)}%`,
-                backgroundColor: colors.primary,
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.border,
               },
             ]}
-          />
-        </View>
-
-        {status.categories.length > 0 && (
-          <View style={s.categoryRow}>
-            {status.categories.map((category) => (
-              <View
-                key={category}
-                style={[s.categoryPill, { backgroundColor: colors.surface }]}
-              >
-                <Text style={[s.categoryText, { color: colors.textMuted }]}>
-                  {category}
-                </Text>
-              </View>
-            ))}
+          >
+            <Text style={[s.cardTitle, { color: colors.text }]}>
+              Company Information
+            </Text>
+            <DetailRow
+              icon={<BuildingIcon color={colors.textMuted} />}
+              label="Company"
+              value={form.companyName || "Not set"}
+              colors={colors}
+            />
+            <DetailRow
+              icon={<GlobeIcon color={colors.textMuted} />}
+              label="Website"
+              value={form.websiteUrl || "Not set"}
+              colors={colors}
+            />
+            <DetailRow
+              icon={<SparkleIcon color={colors.textMuted} />}
+              label="Type"
+              value={formatCompanyType(form.companyType)}
+              colors={colors}
+              last
+            />
           </View>
-        )}
-      </View>
-
-      <View
-        style={[
-          s.card,
-          {
-            backgroundColor: colors.surfaceElevated,
-            borderColor: colors.border,
-          },
-        ]}
-      >
-        <Text style={[s.cardTitle, { color: colors.text }]}>
-          Company Information
-        </Text>
-        <DetailRow
-          icon={<BuildingIcon color={colors.textMuted} />}
-          label="Company"
-          value={DEMO_PROFILE.companyName}
-          colors={colors}
-        />
-        <DetailRow
-          icon={<GlobeIcon color={colors.textMuted} />}
-          label="Website"
-          value={DEMO_PROFILE.websiteUrl}
-          colors={colors}
-        />
-        <DetailRow
-          icon={<SparkleIcon color={colors.textMuted} />}
-          label="Type"
-          value={formatCompanyType(DEMO_PROFILE.companyType)}
-          colors={colors}
-          last
-        />
-      </View>
+        </>
+      )}
 
       {missingInfo.length > 0 && (
         <View
@@ -311,13 +547,14 @@ export function TrainAiView() {
                 }
                 placeholder={`Enter ${item.label.toLowerCase()}`}
                 placeholderTextColor="#D97706"
+                editable={!savingMissing}
                 style={s.missingInput}
               />
             </View>
           ))}
           <Pressable
             onPress={handleConfirmMissing}
-            disabled={filledItems.length === 0}
+            disabled={savingMissing || filledItems.length === 0}
             style={[
               s.confirmBtn,
               {
@@ -325,34 +562,80 @@ export function TrainAiView() {
               },
             ]}
           >
-            <Text style={s.confirmBtnText}>
-              Confirm and save {filledItems.length}/{missingInfo.length}
-            </Text>
+            {savingMissing ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <Text style={s.confirmBtnText}>
+                Confirm and save {filledItems.length}/{missingInfo.length}
+              </Text>
+            )}
           </Pressable>
         </View>
       )}
 
-      <Pressable
-        onPress={handleRetrain}
-        disabled={retraining || updatesLeft <= 0}
-        style={[
-          s.retrainBtn,
-          {
-            backgroundColor: colors.primary,
-            opacity: retraining || updatesLeft <= 0 ? 0.6 : 1,
-          },
-        ]}
-      >
-        <RefreshIcon color="#fff" />
-        <Text style={s.retrainText}>
-          {retraining ? "Retraining…" : "Retrain Knowledge Base"}
-        </Text>
-      </Pressable>
-      {updatesLeft <= 0 && (
-        <Text style={[s.limitText, { color: colors.danger }]}>
-          Training limit reached. Upgrade your plan to continue retraining.
-        </Text>
+      {isTrained && (
+        <>
+          <Pressable
+            onPress={handleTrain}
+            disabled={training || (updatesLeft !== null && updatesLeft <= 0)}
+            style={[
+              s.retrainBtn,
+              {
+                backgroundColor: colors.primary,
+                opacity: training || (updatesLeft !== null && updatesLeft <= 0) ? 0.6 : 1,
+              },
+            ]}
+          >
+            <RefreshIcon color="#fff" />
+            <Text style={s.retrainText}>
+              {training ? "Retraining…" : "Retrain Knowledge Base"}
+            </Text>
+          </Pressable>
+          {updatesLeft !== null && updatesLeft <= 0 && (
+            <Text style={[s.limitText, { color: colors.danger }]}>
+              Training limit reached. Upgrade your plan to continue retraining.
+            </Text>
+          )}
+        </>
       )}
+
+      <Modal
+        visible={typeMenuOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTypeMenuOpen(false)}
+      >
+        <Pressable style={s.menuOverlay} onPress={() => setTypeMenuOpen(false)}>
+          <View style={[s.menuSheet, { backgroundColor: colors.surfaceElevated }]}>
+            <Text style={[s.menuTitle, { color: colors.textMuted }]}>
+              Company type
+            </Text>
+            {COMPANY_TYPE_OPTIONS.map((opt) => {
+              const selected = opt.value === form.companyType;
+              return (
+                <Pressable
+                  key={opt.value}
+                  onPress={() => {
+                    setForm((prev) => ({ ...prev, companyType: opt.value }));
+                    setTypeMenuOpen(false);
+                  }}
+                  style={[s.menuOption, selected && { backgroundColor: colors.surface }]}
+                >
+                  <Text
+                    style={[
+                      s.menuOptionText,
+                      { color: selected ? colors.text : colors.textMuted },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                  {selected && <CheckIcon color={colors.primary} />}
+                </Pressable>
+              );
+            })}
+          </View>
+        </Pressable>
+      </Modal>
     </ScrollView>
   );
 }
@@ -397,20 +680,6 @@ const s = StyleSheet.create({
   },
   headerTitle: { fontSize: 20, fontWeight: "800" },
   headerSubtitle: { fontSize: 12, marginTop: 2 },
-  iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: "center",
-    justifyContent: "center",
-  },
 
   scoreBadge: {
     alignSelf: "flex-start",
@@ -449,6 +718,21 @@ const s = StyleSheet.create({
   card: { borderRadius: 16, borderWidth: 1, padding: 16, marginBottom: 16 },
   cardTitle: { fontSize: 13, fontWeight: "800", marginBottom: 6 },
   cardDescription: { fontSize: 12, lineHeight: 18, marginBottom: 14 },
+
+  formInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 14,
+  },
+  dropdownField: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  errorBox: { borderRadius: 12, padding: 12, marginBottom: 14 },
+  errorText: { fontSize: 12.5, fontWeight: "600", lineHeight: 18 },
 
   progressRow: {
     flexDirection: "row",
@@ -536,4 +820,36 @@ const s = StyleSheet.create({
   },
   retrainText: { color: "#fff", fontSize: 14, fontWeight: "800" },
   limitText: { fontSize: 12, textAlign: "center", marginBottom: 8 },
+
+  menuOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  menuSheet: {
+    width: "100%",
+    maxWidth: 320,
+    borderRadius: 16,
+    padding: 10,
+  },
+  menuTitle: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    paddingHorizontal: 10,
+    paddingTop: 6,
+    paddingBottom: 10,
+  },
+  menuOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  menuOptionText: { fontSize: 14, fontWeight: "600" },
 });

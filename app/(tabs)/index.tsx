@@ -1,10 +1,14 @@
 import { useTheme } from "@/theme";
+import { useAuth } from "@/store/AuthContext";
 import { useFocusEffect } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   LayoutChangeEvent,
+  Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +17,26 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Ellipse, Path, Rect } from "react-native-svg";
 import { AnalyticsLineChart, ChartPoint } from "@/components/AnalyticsLineChart";
+import { SkeletonBlock } from "@/components/Skeleton";
+import { ChartSkeleton } from "@/components/ChartSkeleton";
+import {
+  DashboardSummary,
+  ChartBucket,
+  VisitorStats,
+  LeadCategory,
+  getDashboardSummary,
+  getDashboardChart,
+  getDashboardVisitors,
+  getDashboardLeadCategories,
+} from "@/lib/dashboard";
+import {
+  Notification,
+  getNotifications,
+  getUnreadNotificationCount,
+  markAllNotificationsRead,
+} from "@/lib/notifications";
+import { getSubscriptionStatus } from "@/lib/subscription";
+import { getUserProfile } from "@/lib/userProfile";
 
 // ── Icons ─────────────────────────────────────────────────────────────────────
 function BellIcon({ color }: { color: string }) {
@@ -54,28 +78,11 @@ function DataIcon({ color }: { color: string }) {
     </Svg>
   );
 }
-function FileIcon({ color }: { color: string }) {
+function ClockIcon({ color }: { color: string }) {
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinejoin="round"
-      />
-      <Path d="M14 2v5h5" stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
-    </Svg>
-  );
-}
-function MessageIcon({ color }: { color: string }) {
-  return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
-        stroke={color}
-        strokeWidth={1.6}
-        strokeLinejoin="round"
-      />
+      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={1.8} />
+      <Path d="M12 7v5l3 3" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -87,6 +94,19 @@ function TrendingUpIcon({ color }: { color: string }) {
     </Svg>
   );
 }
+function DollarIcon({ color }: { color: string }) {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+      <Path d="M12 2v20" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      <Path
+        d="M17 6.5c0-1.9-2.2-3.5-5-3.5s-5 1.6-5 3.5S9.2 10 12 10s5 1.6 5 3.5-2.2 3.5-5 3.5-5-1.6-5-3.5"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
 function CheckIcon({ color }: { color: string }) {
   return (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
@@ -95,68 +115,191 @@ function CheckIcon({ color }: { color: string }) {
     </Svg>
   );
 }
-function DollarIcon({ color }: { color: string }) {
+function FileIcon({ color }: { color: string }) {
   return (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={1.8} />
       <Path
-        d="M12 7v10M15 9.5c0-1.4-1.3-2.5-3-2.5s-3 1-3 2.5 1.3 2 3 2.5 3 1.1 3 2.5-1.3 2.5-3 2.5-3-1.1-3-2.5"
+        d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"
         stroke={color}
-        strokeWidth={1.6}
-        strokeLinecap="round"
+        strokeWidth={1.8}
         strokeLinejoin="round"
       />
+      <Path d="M14 2v5h5" stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
     </Svg>
   );
 }
 
-// ── Demo data ────────────────────────────────────────────────────────────────
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const AVG_HANDLE_TIME_MINUTES = 8;
 
-const CHART_THIS_YEAR = MONTHS.map((label, i) => ({
-  label,
-  chats: Math.round(35 + Math.sin(i / 1.8) * 18 + i * 2.2),
-  visitors: Math.round(70 + Math.cos(i / 2.2) * 25 + i * 4),
-}));
+// Estimated fully-loaded hourly staff cost by industry — mirrors the web
+// dashboard's Cost vs. Value banner (rough US averages for the role that
+// would otherwise field these inquiries, not the company's own billing rate).
+const HOURLY_RATE_BY_COMPANY_TYPE: Record<string, number> = {
+  "law-firm": 65,
+  "healthcare-company": 45,
+  "realestate-company": 40,
+  "consultancy-company": 55,
+  "agency-company": 40,
+  "tech-company": 45,
+  other: 35,
+};
+const DEFAULT_HOURLY_RATE = 35;
 
-const CHART_LAST_YEAR = MONTHS.map((label, i) => ({
-  label,
-  chats: Math.round(25 + Math.sin(i / 1.8) * 14 + i * 1.6),
-  visitors: Math.round(50 + Math.cos(i / 2.2) * 18 + i * 3),
-}));
+// Estimated value of a single captured lead — flat across every org by
+// design, same as web.
+const LEAD_VALUE_USD = 100;
 
-const NOTIFICATIONS = [
-  { id: 1, title: "New message from John Doe", time: "Just now", Icon: MessageIcon },
-  { id: 2, title: "New user registered", time: "5 minutes ago", Icon: UserIcon },
-  { id: 3, title: "System update completed", time: "1 hour ago", Icon: CheckIcon },
-  { id: 4, title: "Payment received", time: "2 hours ago", Icon: DollarIcon },
-  { id: 5, title: "New lead generated", time: "3 hours ago", Icon: TrendingUpIcon },
-];
+function fmt(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(Math.round(n));
+}
 
-const ACTIVE_USERS = [
-  { id: 1, name: "John Doe", initials: "JD", active: true },
-  { id: 2, name: "Jane Smith", initials: "JS", active: true },
-  { id: 3, name: "Mike Johnson", initials: "MJ", active: false },
-  { id: 4, name: "Sarah Wilson", initials: "SW", active: true },
-  { id: 5, name: "David Brown", initials: "DB", active: true },
-];
+function fmtMoney(n: number): string {
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)}K`;
+  return `$${Math.round(n).toLocaleString()}`;
+}
+
+function deltaLabel(pct: number): string {
+  if (pct > 0) return `+${pct}% vs prev 30d`;
+  if (pct < 0) return `${pct}% vs prev 30d`;
+  return "No change vs prev 30d";
+}
+
+function timeAgo(iso: string | null, nowMs: number): string {
+  if (!iso) return "";
+  const diffMs = nowMs - new Date(iso).getTime();
+  const minutes = Math.floor(diffMs / 60000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
 
 // ─── main screen ────────────────────────────────────────────────────────────
 export default function HomeScreen() {
   const { colors } = useTheme();
+  const { user, accessToken } = useAuth();
+  const companyId = user?.id ?? null;
 
   const [selectedPeriod, setSelectedPeriod] = useState<"year" | "last-year">("year");
   const [selectedTab, setSelectedTab] = useState<"total-chat" | "total-visitors">("total-chat");
 
+  // ── Real data state ──
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [chartThisYear, setChartThisYear] = useState<ChartBucket[]>([]);
+  const [chartLastYear, setChartLastYear] = useState<ChartBucket[]>([]);
+  const [visitors, setVisitors] = useState<VisitorStats | null>(null);
+  const [leadCategories, setLeadCategories] = useState<LeadCategory[]>([]);
+  const [companyType, setCompanyType] = useState<string | null>(null);
+  const [monthlyPrice, setMonthlyPrice] = useState(0);
+  const hasLoadedOnceRef = useRef(false);
+
+  const loadDashboard = useCallback(async () => {
+    if (!companyId) return;
+    if (accessToken) {
+      getUserProfile(accessToken).then((res) => {
+        if (res.ok) setCompanyType(res.data.companyType);
+      });
+    }
+    getSubscriptionStatus(companyId).then((res) => {
+      if (res.ok) setMonthlyPrice(res.data.payment_amount);
+    });
+    const [summaryRes, chartThisRes, chartLastRes, visitorsRes, leadCatRes] =
+      await Promise.all([
+        getDashboardSummary(companyId),
+        getDashboardChart(companyId, "monthly", 12, 0),
+        getDashboardChart(companyId, "monthly", 12, 1),
+        getDashboardVisitors(companyId),
+        getDashboardLeadCategories(companyId, 8),
+      ]);
+
+    if (summaryRes.ok) setSummary(summaryRes.data);
+    if (chartThisRes.ok) setChartThisYear(chartThisRes.data);
+    if (chartLastRes.ok) setChartLastYear(chartLastRes.data);
+    if (visitorsRes.ok) setVisitors(visitorsRes.data);
+    if (leadCatRes.ok) setLeadCategories(leadCatRes.data);
+  }, [companyId, accessToken]);
+
   // Incremented every time this screen comes into focus (splash→dashboard,
   // login→dashboard, tab switch back, etc.). The chart uses this to know
-  // when to play the grow-from-bottom animation.
+  // when to play the grow-from-bottom animation. Also re-fetches data
+  // silently (no skeleton flash) so the screen stays fresh on return.
   const [chartAnimKey, setChartAnimKey] = useState(0);
   useFocusEffect(
     useCallback(() => {
       setChartAnimKey((k) => k + 1);
-    }, []),
+      if (hasLoadedOnceRef.current) {
+        loadDashboard();
+      }
+    }, [loadDashboard]),
   );
+
+  useEffect(() => {
+    if (!companyId) return;
+    (async () => {
+      await loadDashboard();
+      hasLoadedOnceRef.current = true;
+      setLoading(false);
+    })();
+  }, [companyId, loadDashboard]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadDashboard();
+    setRefreshing(false);
+  }, [loadDashboard]);
+
+  // ── Notifications (bell) ──
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifList, setNotifList] = useState<Notification[]>([]);
+  const [notifLoading, setNotifLoading] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
+
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const timeout = setTimeout(tick, 0);
+    const interval = setInterval(tick, 60000);
+    return () => {
+      clearTimeout(timeout);
+      clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let cancelled = false;
+    const fetchCount = async () => {
+      const res = await getUnreadNotificationCount(accessToken);
+      if (!cancelled && res.ok) setUnreadCount(res.data.count);
+    };
+    fetchCount();
+    const interval = setInterval(fetchCount, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [accessToken]);
+
+  const handleOpenNotifications = async () => {
+    setNotifOpen(true);
+    if (!accessToken) return;
+    setNotifLoading(true);
+    const res = await getNotifications(accessToken);
+    if (res.ok) setNotifList(res.data);
+    setNotifLoading(false);
+
+    if (unreadCount > 0) {
+      setUnreadCount(0);
+      await markAllNotificationsRead(accessToken);
+    }
+  };
 
   // Animated sliding underline for the chart tabs
   const tabLayoutsRef = useRef<Record<"total-chat" | "total-visitors", { x: number; width: number }>>({
@@ -186,58 +329,79 @@ export default function HomeScreen() {
     ]).start();
   }, [selectedTab, underlineX, underlineW]);
 
-  const chartSource = selectedPeriod === "year" ? CHART_THIS_YEAR : CHART_LAST_YEAR;
+  const chartSource = selectedPeriod === "year" ? chartThisYear : chartLastYear;
   // useMemo keeps chartData reference stable between unrelated re-renders so
   // the chart's useEffect only fires when the selection actually changes.
   const chartData = useMemo<ChartPoint[]>(
     () =>
       chartSource.map((b) => ({
         label: b.label,
-        value: selectedTab === "total-chat" ? b.chats : b.visitors,
+        value: selectedTab === "total-chat" ? b.sessions : b.visitors,
       })),
     [chartSource, selectedTab],
   );
 
+  const hoursSaved = summary
+    ? Math.round((summary.total_sessions * AVG_HANDLE_TIME_MINUTES) / 60)
+    : 0;
+
+  const hourlyRate = companyType
+    ? (HOURLY_RATE_BY_COMPANY_TYPE[companyType] ?? DEFAULT_HOURLY_RATE)
+    : DEFAULT_HOURLY_RATE;
+  const dollarsSaved = hoursSaved * hourlyRate;
+
+  const totalLeads = summary?.total_leads ?? 0;
+  const leadValue = totalLeads * LEAD_VALUE_USD;
+
+  const totalValue = dollarsSaved + leadValue;
+  const roiMultiple = monthlyPrice > 0 ? totalValue / monthlyPrice : null;
+  const showValueBanner = !!summary && summary.total_sessions > 0;
+
   const stats = [
     {
-      title: "Total Users",
-      value: "12.4K",
-      subtitle: "1.2K new this month",
+      title: "Website Visitors",
+      value: fmt(visitors?.total_visitors ?? 0),
+      subtitle: visitors ? `${fmt(visitors.new_visitors_30d)} new this month` : "People who visited your site",
       Icon: UserIcon,
       tint: colors.primaryLight,
       iconColor: colors.primary,
     },
     {
-      title: "API Calls",
-      value: "8.9K",
-      subtitle: "+12.5% vs prev 30d",
+      title: "Conversations",
+      value: fmt(summary?.total_sessions ?? 0),
+      subtitle: summary ? deltaLabel(summary.deltas.sessions_pct) : "Chats your AI has handled",
       Icon: PhoneIcon,
       tint: "#F3E8FF",
       iconColor: "#9333EA",
     },
     {
-      title: "Storage Used",
-      value: "3.2K",
-      subtitle: "Vector embeddings",
+      title: "Leads Captured",
+      value: fmt(summary?.total_leads ?? 0),
+      subtitle: summary ? deltaLabel(summary.deltas.leads_pct) : "Visitors who left contact info",
       Icon: DataIcon,
       tint: "#DCFCE7",
       iconColor: "#16A34A",
     },
     {
-      title: "Documents",
-      value: "248",
-      subtitle: "Pages crawled",
-      Icon: FileIcon,
+      title: "Hours Saved",
+      value: `${fmt(hoursSaved)}h`,
+      subtitle: `~${AVG_HANDLE_TIME_MINUTES} min saved per chat`,
+      Icon: ClockIcon,
       tint: "#FFEDD5",
       iconColor: "#EA580C",
     },
   ];
+
+  const showSkeleton = loading;
 
   return (
     <SafeAreaView style={[s.safe, { backgroundColor: colors.background }]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[s.scroll, { paddingBottom: 100 }]}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+        }
       >
         {/* ── Header ── */}
         <View style={s.headerRow}>
@@ -247,26 +411,126 @@ export default function HomeScreen() {
               Track your chatbot's performance and activity
             </Text>
           </View>
-          <Pressable style={[s.bellBtn, { backgroundColor: colors.primaryLight }]}>
+          <Pressable
+            style={[s.bellBtn, { backgroundColor: colors.primaryLight }]}
+            onPress={handleOpenNotifications}
+          >
             <BellIcon color={colors.primary} />
+            {unreadCount > 0 && (
+              <View style={[s.badge, { borderColor: colors.background }]}>
+                <Text style={s.badgeCount}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
+              </View>
+            )}
           </Pressable>
         </View>
 
+        {/* ── Value delivered banner ── */}
+        {showSkeleton ? (
+          <View style={[s.valueBanner, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+            <View style={s.valueHeaderRow}>
+              <View style={{ flex: 1, gap: 8 }}>
+                <SkeletonBlock style={{ width: 140, height: 11 }} />
+                <SkeletonBlock style={{ width: 120, height: 26 }} />
+              </View>
+              <SkeletonBlock style={{ width: 90, height: 30, borderRadius: 999 }} />
+            </View>
+            <View style={s.valueBreakdown}>
+              <View style={s.valueItem}>
+                <SkeletonBlock style={{ width: 36, height: 36, borderRadius: 10 }} />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <SkeletonBlock style={{ width: "60%", height: 13 }} />
+                  <SkeletonBlock style={{ width: "80%", height: 11 }} />
+                </View>
+              </View>
+              <View style={s.valueItem}>
+                <SkeletonBlock style={{ width: 36, height: 36, borderRadius: 10 }} />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <SkeletonBlock style={{ width: "60%", height: 13 }} />
+                  <SkeletonBlock style={{ width: "80%", height: 11 }} />
+                </View>
+              </View>
+            </View>
+          </View>
+        ) : (
+          showValueBanner && (
+          <LinearGradient
+            colors={["#ECFDF5", "#EFF6FF"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[s.valueBanner, { borderColor: "#BBF7D0" }]}
+          >
+            <View style={s.valueHeaderRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.valueLabel}>Value delivered this month</Text>
+                <View style={s.valueAmountRow}>
+                  <Text style={s.valueAmount}>{fmtMoney(totalValue)}</Text>
+                  {monthlyPrice > 0 && (
+                    <Text style={s.valueVs}>vs {fmtMoney(monthlyPrice)} paid</Text>
+                  )}
+                </View>
+              </View>
+              {roiMultiple !== null && (
+                <View style={s.roiPill}>
+                  <TrendingUpIcon color="#fff" />
+                  <Text style={s.roiPillText}>{roiMultiple.toFixed(1)}&times; return</Text>
+                </View>
+              )}
+            </View>
+
+            <View style={s.valueBreakdown}>
+              <View style={s.valueItem}>
+                <View style={[s.valueIconWrap, { backgroundColor: "#FFEDD5" }]}>
+                  <ClockIcon color="#EA580C" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.valueItemTitle}>{fmtMoney(dollarsSaved)} in staff time</Text>
+                  <Text style={s.valueItemSubtitle}>
+                    ~{fmt(hoursSaved)} hrs saved on {fmt(summary!.total_sessions)} conversations
+                  </Text>
+                </View>
+              </View>
+              <View style={s.valueItem}>
+                <View style={[s.valueIconWrap, { backgroundColor: "#DCFCE7" }]}>
+                  <DollarIcon color="#16A34A" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.valueItemTitle}>{fmtMoney(leadValue)} in lead value</Text>
+                  <Text style={s.valueItemSubtitle}>
+                    {fmt(totalLeads)} leads captured &times; ~${LEAD_VALUE_USD}/lead
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </LinearGradient>
+          )
+        )}
+
         {/* ── Stats grid ── */}
         <View style={s.statsGrid}>
-          {stats.map((stat) => (
-            <View
-              key={stat.title}
-              style={[s.statCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
-            >
-              <View style={[s.statIconWrap, { backgroundColor: stat.tint }]}>
-                <stat.Icon color={stat.iconColor} />
-              </View>
-              <Text style={[s.statValue, { color: colors.text }]}>{stat.value}</Text>
-              <Text style={[s.statTitle, { color: colors.text }]}>{stat.title}</Text>
-              <Text style={[s.statSubtitle, { color: colors.textMuted }]}>{stat.subtitle}</Text>
-            </View>
-          ))}
+          {showSkeleton
+            ? Array.from({ length: 4 }).map((_, i) => (
+                <View
+                  key={i}
+                  style={[s.statCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+                >
+                  <SkeletonBlock style={{ width: 36, height: 36, borderRadius: 10, marginBottom: 10 }} />
+                  <SkeletonBlock style={{ width: 60, height: 22, marginBottom: 6 }} />
+                  <SkeletonBlock style={{ width: 90, height: 12 }} />
+                </View>
+              ))
+            : stats.map((stat) => (
+                <View
+                  key={stat.title}
+                  style={[s.statCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+                >
+                  <View style={[s.statIconWrap, { backgroundColor: stat.tint }]}>
+                    <stat.Icon color={stat.iconColor} />
+                  </View>
+                  <Text style={[s.statValue, { color: colors.text }]}>{stat.value}</Text>
+                  <Text style={[s.statTitle, { color: colors.text }]}>{stat.title}</Text>
+                  <Text style={[s.statSubtitle, { color: colors.textMuted }]}>{stat.subtitle}</Text>
+                </View>
+              ))}
         </View>
 
         {/* ── Chart card ── */}
@@ -331,51 +595,86 @@ export default function HomeScreen() {
             </Pressable>
           </View>
 
-          <AnalyticsLineChart animKey={chartAnimKey} data={chartData} color={colors.primary} />
+          {showSkeleton ? (
+            <ChartSkeleton height={160} />
+          ) : (
+            <AnalyticsLineChart animKey={chartAnimKey} data={chartData} color={colors.primary} />
+          )}
         </View>
 
-        {/* ── Notifications ── */}
-        <View style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-          <Text style={[s.sectionTitle, { color: colors.text }]}>Notifications</Text>
-          {NOTIFICATIONS.map((n) => (
-            <View key={n.id} style={s.listRow}>
-              <View style={[s.listIconWrap, { backgroundColor: colors.surface }]}>
-                <n.Icon color={colors.textMuted} />
+        {/* ── What People Are Asking About ── */}
+        {showSkeleton ? (
+          <View style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+            <SkeletonBlock style={{ width: 200, height: 16, marginBottom: 14 }} />
+            {Array.from({ length: 3 }).map((_, i) => (
+              <View key={i} style={s.barRow}>
+                <SkeletonBlock style={{ width: 100, height: 12 }} />
+                <SkeletonBlock style={{ flex: 1, height: 18, borderRadius: 6 }} />
+                <SkeletonBlock style={{ width: 24, height: 12 }} />
               </View>
-              <View style={s.listTextWrap}>
-                <Text style={[s.listTitle, { color: colors.text }]} numberOfLines={1}>
-                  {n.title}
-                </Text>
-                <Text style={[s.listSubtitle, { color: colors.textMuted }]}>{n.time}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-
-        {/* ── Active ── */}
-        <View style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-          <Text style={[s.sectionTitle, { color: colors.text }]}>Active</Text>
-          {ACTIVE_USERS.map((u) => (
-            <View key={u.id} style={s.listRow}>
-              <View style={s.badgeWrap}>
-                <View style={[s.badge, { backgroundColor: colors.surface }]}>
-                  <Text style={[s.badgeText, { color: colors.text }]}>{u.initials}</Text>
+            ))}
+          </View>
+        ) : (
+          leadCategories.length > 0 && (
+          <View style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+            <Text style={[s.sectionTitle, { color: colors.text }]}>What People Are Asking About</Text>
+            {leadCategories.map((cat) => {
+              const maxCount = leadCategories[0]?.count || 1;
+              const widthPct = Math.max(8, Math.round((cat.count / maxCount) * 100));
+              return (
+                <View key={cat.category} style={s.barRow}>
+                  <Text style={[s.barLabel, { color: colors.text }]} numberOfLines={1}>
+                    {cat.category}
+                  </Text>
+                  <View style={[s.barTrack, { backgroundColor: colors.surface }]}>
+                    <View style={[s.barFill, { width: `${widthPct}%`, backgroundColor: colors.primary }]} />
+                  </View>
+                  <Text style={[s.barCount, { color: colors.text }]}>{cat.count}</Text>
                 </View>
-                <View
-                  style={[
-                    s.statusDot,
-                    {
-                      backgroundColor: u.active ? colors.success : colors.textMuted,
-                      borderColor: colors.surfaceElevated,
-                    },
-                  ]}
-                />
-              </View>
-              <Text style={[s.listTitle, { color: colors.text }]}>{u.name}</Text>
-            </View>
-          ))}
-        </View>
+              );
+            })}
+          </View>
+          )
+        )}
+
       </ScrollView>
+
+      {/* ── Notifications modal ── */}
+      <Modal visible={notifOpen} animationType="slide" transparent onRequestClose={() => setNotifOpen(false)}>
+        <Pressable style={s.modalOverlay} onPress={() => setNotifOpen(false)}>
+          <Pressable
+            style={[s.modalSheet, { backgroundColor: colors.surfaceElevated }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={s.modalHeader}>
+              <Text style={[s.sectionTitle, { color: colors.text, marginBottom: 0 }]}>Notifications</Text>
+              <Pressable onPress={() => setNotifOpen(false)}>
+                <Text style={{ color: colors.textMuted, fontSize: 13 }}>Close</Text>
+              </Pressable>
+            </View>
+            <ScrollView style={{ maxHeight: 420 }}>
+              {notifLoading ? (
+                <Text style={[s.emptyText, { color: colors.textMuted }]}>Loading…</Text>
+              ) : notifList.length === 0 ? (
+                <Text style={[s.emptyText, { color: colors.textMuted }]}>No notifications yet</Text>
+              ) : (
+                notifList.map((notification) => (
+                  <View key={notification.id} style={s.notifRow}>
+                    <View style={s.notifTitleRow}>
+                      <Text style={[s.listTitle, { color: colors.text }]}>{notification.title}</Text>
+                      {!notification.is_read && <View style={[s.dot, { backgroundColor: colors.primary }]} />}
+                    </View>
+                    <Text style={[s.listSubtitle, { color: colors.textMuted }]}>{notification.message}</Text>
+                    <Text style={[s.notifTime, { color: colors.textMuted }]}>
+                      {now !== null ? timeAgo(notification.created_at, now) : ""}
+                    </Text>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -401,6 +700,74 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  badge: {
+    position: "absolute",
+    top: -2,
+    right: -2,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: "#EF4444",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+  },
+  badgeCount: { fontSize: 10, fontWeight: "800", color: "#fff" },
+
+  // Value delivered banner
+  valueBanner: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    marginBottom: 16,
+  },
+  valueHeaderRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
+    marginBottom: 16,
+  },
+  valueLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    color: "#6B7280",
+    marginBottom: 4,
+  },
+  valueAmountRow: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", gap: 8 },
+  valueAmount: { fontSize: 26, fontWeight: "900", color: "#111827" },
+  valueVs: { fontSize: 12, color: "#6B7280" },
+  roiPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#16A34A",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  roiPillText: { fontSize: 13, fontWeight: "700", color: "#fff" },
+  valueBreakdown: { gap: 10 },
+  valueItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "rgba(255,255,255,0.7)",
+    borderRadius: 12,
+    padding: 10,
+  },
+  valueIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  valueItemTitle: { fontSize: 13, fontWeight: "700", color: "#111827" },
+  valueItemSubtitle: { fontSize: 11, color: "#6B7280", marginTop: 2 },
 
   // Stats grid
   statsGrid: {
@@ -459,42 +826,25 @@ const s = StyleSheet.create({
   radio: { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
   periodText: { fontSize: 13 },
 
-  // Lists (notifications / active)
+  // Lead category bars
+  barRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
+  barLabel: { width: 100, fontSize: 12 },
+  barTrack: { flex: 1, height: 18, borderRadius: 6, overflow: "hidden" },
+  barFill: { height: "100%", borderRadius: 6 },
+  barCount: { width: 24, fontSize: 12, fontWeight: "700", textAlign: "right" },
+
+  // Lists (notifications modal)
   sectionTitle: { fontSize: 16, fontWeight: "800", marginBottom: 14 },
-  listRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginBottom: 12,
-  },
-  listIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  listTextWrap: { flex: 1 },
   listTitle: { fontSize: 13, fontWeight: "600" },
   listSubtitle: { fontSize: 11, marginTop: 2 },
+  emptyText: { fontSize: 12, textAlign: "center", paddingVertical: 12 },
 
-  // Active badges
-  badgeWrap: { width: 40, height: 40 },
-  badge: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeText: { fontSize: 11, fontWeight: "800" },
-  statusDot: {
-    position: "absolute",
-    bottom: -2,
-    right: -2,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-  },
+  // Notifications modal
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" },
+  modalSheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 },
+  modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
+  notifRow: { paddingVertical: 10, borderBottomWidth: 0 },
+  notifTitleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  notifTime: { fontSize: 10, marginTop: 4 },
+  dot: { width: 7, height: 7, borderRadius: 3.5 },
 });

@@ -1,6 +1,17 @@
-import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  Easing,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useTheme } from "@/theme";
+import { SkeletonBlock } from "@/components/Skeleton";
 import { RefreshIcon, SearchIcon } from "./icons";
 import { ChatSession } from "./types";
 
@@ -30,14 +41,39 @@ export function ChatSessionList({
   sessions,
   selectedSessionId,
   onSelect,
+  onRefresh,
+  loading = false,
 }: {
   sessions: ChatSession[];
   selectedSessionId: string | null;
   onSelect: (sessionId: string) => void;
+  onRefresh?: () => Promise<void> | void;
+  loading?: boolean;
 }) {
   const { colors } = useTheme();
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<"newest" | "oldest">("newest");
+  const [refreshing, setRefreshing] = useState(false);
+  const spin = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!refreshing) return;
+    spin.setValue(0);
+    const loop = Animated.loop(
+      Animated.timing(spin, { toValue: 1, duration: 700, easing: Easing.linear, useNativeDriver: true }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [refreshing, spin]);
+
+  const handleRefresh = async () => {
+    if (refreshing || !onRefresh) return;
+    setRefreshing(true);
+    await onRefresh();
+    setRefreshing(false);
+  };
+
+  const spinDeg = spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
 
   const filtered = useMemo(() => {
     return sessions
@@ -59,8 +95,15 @@ export function ChatSessionList({
               Conversations between your chatbot and visitors
             </Text>
           </View>
-          <Pressable style={[s.iconBtn, { backgroundColor: colors.surface }]} hitSlop={8}>
-            <RefreshIcon color={colors.textMuted} />
+          <Pressable
+            onPress={handleRefresh}
+            disabled={!onRefresh || refreshing}
+            style={[s.iconBtn, { backgroundColor: colors.surface }]}
+            hitSlop={8}
+          >
+            <Animated.View style={{ transform: [{ rotate: spinDeg }] }}>
+              <RefreshIcon color={colors.textMuted} />
+            </Animated.View>
           </Pressable>
         </View>
 
@@ -85,46 +128,68 @@ export function ChatSessionList({
         </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.list}>
-        {filtered.map((session) => {
-          const title = getTitle(session);
-          const lastMessage = session.messages.at(-1)?.content ?? "";
-          const selected = session.session_id === selectedSessionId;
-          return (
-            <Pressable
-              key={session.session_id}
-              onPress={() => onSelect(session.session_id)}
-              style={[
-                s.row,
-                { borderBottomColor: colors.border },
-                selected && { backgroundColor: colors.surface },
-              ]}
-            >
-              <View style={[s.avatar, { backgroundColor: colors.primaryLight }]}>
-                <Text style={[s.avatarText, { color: colors.primary }]}>{getInitials(title)}</Text>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={s.list}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />
+          ) : undefined
+        }
+      >
+        {loading ? (
+          Array.from({ length: 6 }).map((_, i) => (
+            <View key={i} style={[s.row, { borderBottomColor: colors.border }]}>
+              <SkeletonBlock style={{ width: 42, height: 42, borderRadius: 21 }} />
+              <View style={[s.rowBody, { gap: 6 }]}>
+                <SkeletonBlock style={{ width: "55%", height: 14 }} />
+                <SkeletonBlock style={{ width: "80%", height: 12 }} />
               </View>
-              <View style={s.rowBody}>
-                <Text style={[s.rowTitle, { color: colors.text }]} numberOfLines={1}>
-                  {title}
-                </Text>
-                <View style={s.rowSubRow}>
-                  <Text style={[s.rowSubtitle, { color: colors.textMuted }]} numberOfLines={1}>
-                    {lastMessage}
-                  </Text>
-                  <Text style={[s.rowTime, { color: colors.textMuted }]}>{timeAgo(session.updated_at)}</Text>
-                </View>
-              </View>
-            </Pressable>
-          );
-        })}
+            </View>
+          ))
+        ) : (
+          <>
+            {filtered.map((session) => {
+              const title = getTitle(session);
+              const lastMessage = session.messages.at(-1)?.content ?? "";
+              const selected = session.session_id === selectedSessionId;
+              return (
+                <Pressable
+                  key={session.session_id}
+                  onPress={() => onSelect(session.session_id)}
+                  style={[
+                    s.row,
+                    { borderBottomColor: colors.border },
+                    selected && { backgroundColor: colors.surface },
+                  ]}
+                >
+                  <View style={[s.avatar, { backgroundColor: colors.primaryLight }]}>
+                    <Text style={[s.avatarText, { color: colors.primary }]}>{getInitials(title)}</Text>
+                  </View>
+                  <View style={s.rowBody}>
+                    <Text style={[s.rowTitle, { color: colors.text }]} numberOfLines={1}>
+                      {title}
+                    </Text>
+                    <View style={s.rowSubRow}>
+                      <Text style={[s.rowSubtitle, { color: colors.textMuted }]} numberOfLines={1}>
+                        {lastMessage}
+                      </Text>
+                      <Text style={[s.rowTime, { color: colors.textMuted }]}>{timeAgo(session.updated_at)}</Text>
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            })}
 
-        {filtered.length === 0 && (
-          <View style={s.empty}>
-            <SearchIcon color={colors.textMuted} size={28} />
-            <Text style={[s.emptyText, { color: colors.textMuted }]}>
-              {sessions.length === 0 ? "No conversations yet" : "No results found"}
-            </Text>
-          </View>
+            {filtered.length === 0 && (
+              <View style={s.empty}>
+                <SearchIcon color={colors.textMuted} size={28} />
+                <Text style={[s.emptyText, { color: colors.textMuted }]}>
+                  {sessions.length === 0 ? "No conversations yet" : "No results found"}
+                </Text>
+              </View>
+            )}
+          </>
         )}
       </ScrollView>
     </View>

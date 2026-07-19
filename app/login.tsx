@@ -2,9 +2,10 @@ import { useAuth } from "@/store/AuthContext";
 import { useTheme } from "@/theme";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -50,72 +51,21 @@ function EmailIcon({ color }: { color: string }) {
     </Svg>
   );
 }
-function LockIcon({ color }: { color: string }) {
+function ShieldIcon({ color }: { color: string }) {
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Rect
-        x="4"
-        y="10"
-        width="16"
-        height="10"
-        rx="2.5"
+    <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 3l7 3v5c0 4.5-2.9 8.4-7 9.5-4.1-1.1-7-5-7-9.5V6l7-3z"
         stroke={color}
         strokeWidth={1.8}
+        strokeLinejoin="round"
       />
       <Path
-        d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M12 14.2v1.6"
-        stroke={color}
-        strokeWidth={2.2}
-        strokeLinecap="round"
-      />
-    </Svg>
-  );
-}
-function EyeIcon({ color }: { color: string }) {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"
+        d="M9 12l2 2 4-4"
         stroke={color}
         strokeWidth={1.8}
         strokeLinecap="round"
         strokeLinejoin="round"
-      />
-      <Path
-        d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"
-        stroke={color}
-        strokeWidth={1.8}
-      />
-    </Svg>
-  );
-}
-function EyeOffIcon({ color }: { color: string }) {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M3 3l18 18"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M9.6 5.4A10.7 10.7 0 0 1 12 5c6.5 0 10.5 7 10.5 7a13 13 0 0 1-2.7 3.4M6.4 6.8C3.3 8.8 1.5 12 1.5 12s4 7 10.5 7c1.3 0 2.5-.2 3.6-.6"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M9.5 9.8a3 3 0 0 0 4.2 4.2"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
       />
     </Svg>
   );
@@ -176,42 +126,129 @@ const AmbientBackground = memo(function AmbientBackground({
   );
 });
 
+const OTP_TTL_SECONDS = 120;
+
+function formatTime(seconds: number) {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
 // ── Screen ────────────────────────────────────────────────────────────────────
 export default function LoginScreen() {
   const { colors } = useTheme();
-  const { signin } = useAuth();
+  const { requestLoginOtp, verifyLoginOtp } = useAuth();
   const router = useRouter();
 
   const blue = colors.primary;
   const blueDark = colors.primaryDark;
 
-  const [email, setEmail] = useState("arsahak@gmail.com");
-  const [password, setPassword] = useState("12345678");
-  const [showPassword, setShowPassword] = useState(false);
-  const [focused, setFocused] = useState<"email" | "password" | null>(null);
+  const [step, setStep] = useState<"email" | "otp">("email");
+  const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [otpFocused, setOtpFocused] = useState(false);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [timer, setTimer] = useState(0);
+
+  const otpInputRef = useRef<TextInput>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    fadeAnim.setValue(0);
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 220,
+      useNativeDriver: true,
+    }).start();
+    if (step === "otp") {
+      setTimeout(() => otpInputRef.current?.focus(), 250);
+    }
+  }, [step, fadeAnim]);
 
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const canSubmit = emailValid && password.length >= 6 && !loading;
 
-  const handleSignIn = async () => {
-    if (loading) return;
-    if (!emailValid || password.length < 6) {
-      setError(
-        "Enter a valid email and a password with at least 6 characters.",
-      );
+  const startCountdown = () => {
+    if (intervalRef.current) clearInterval(intervalRef.current);
+    setTimer(OTP_TTL_SECONDS);
+    intervalRef.current = setInterval(() => {
+      setTimer((prev) => {
+        if (prev <= 1) {
+          if (intervalRef.current) clearInterval(intervalRef.current);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
+  const handleSendCode = async () => {
+    if (sending || !emailValid) {
+      if (!emailValid) setError("Enter a valid email address.");
       return;
     }
     setError("");
-    setLoading(true);
-    const result = await signin(email.trim(), password);
-    setLoading(false);
+    setSending(true);
+    const result = await requestLoginOtp(email.trim());
+    setSending(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    setOtp("");
+    setStep("otp");
+    startCountdown();
+  };
+
+  const handleResend = async () => {
+    if (resending || timer > 0) return;
+    setError("");
+    setResending(true);
+    const result = await requestLoginOtp(email.trim());
+    setResending(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    setOtp("");
+    startCountdown();
+  };
+
+  const handleVerify = async (code: string) => {
+    if (verifying || code.length !== 6) return;
+    setError("");
+    setVerifying(true);
+    const result = await verifyLoginOtp(email.trim(), code);
+    setVerifying(false);
     if (!result.ok) {
       setError(result.message);
       return;
     }
     router.replace("/(tabs)");
+  };
+
+  const handleOtpChange = (v: string) => {
+    const digits = v.replace(/\D/g, "").slice(0, 6);
+    setOtp(digits);
+    setError("");
+  };
+
+  const handleChangeEmail = () => {
+    if (intervalRef.current) clearInterval(intervalRef.current);
+    setTimer(0);
+    setOtp("");
+    setError("");
+    setStep("email");
   };
 
   return (
@@ -237,131 +274,208 @@ export default function LoginScreen() {
             >
               <LogoMark size={26} color="#fff" />
             </View>
-            <Text style={[s.title, { color: colors.text }]}>Welcome Back</Text>
+            <Text style={[s.title, { color: colors.text }]}>
+              {step === "email" ? "Welcome Back" : "Enter Your Code"}
+            </Text>
             <Text style={[s.subtitle, { color: colors.textMuted }]}>
-              Enter your credentials to access your account
+              {step === "email"
+                ? "Enter your email and we'll send you a sign-in code"
+                : `We've sent a 6-digit code to ${email.trim()}`}
             </Text>
           </View>
 
           {/* ── Card ── */}
-          <View style={[s.card]}>
-            {/* Email */}
-            <View style={s.field}>
-              <Text style={[s.label, { color: colors.textMuted }]}>Email</Text>
-              <View
-                style={[
-                  s.inputRow,
-                  {
-                    borderColor: focused === "email" ? blue : colors.border,
-                    backgroundColor: colors.background,
-                  },
-                ]}
-              >
-                <EmailIcon
-                  color={focused === "email" ? blue : colors.textMuted}
-                />
-                <TextInput
-                  style={[s.input, { color: colors.text }]}
-                  placeholder="name@example.com"
-                  placeholderTextColor={colors.textMuted}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  value={email}
-                  onChangeText={(v) => {
-                    setEmail(v);
-                    setError("");
-                  }}
-                  onFocus={() => setFocused("email")}
-                  onBlur={() => setFocused(null)}
-                  returnKeyType="next"
-                />
-              </View>
-            </View>
+          <Animated.View style={[s.card, { opacity: fadeAnim }]}>
+            {step === "email" ? (
+              <>
+                <View style={s.field}>
+                  <Text style={[s.label, { color: colors.textMuted }]}>
+                    Email
+                  </Text>
+                  <View
+                    style={[
+                      s.inputRow,
+                      {
+                        borderColor: focused ? blue : colors.border,
+                        backgroundColor: colors.background,
+                      },
+                    ]}
+                  >
+                    <EmailIcon color={focused ? blue : colors.textMuted} />
+                    <TextInput
+                      style={[s.input, { color: colors.text }]}
+                      placeholder="example@gmail.com"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      value={email}
+                      onChangeText={(v) => {
+                        setEmail(v);
+                        setError("");
+                      }}
+                      onFocus={() => setFocused(true)}
+                      onBlur={() => setFocused(false)}
+                      returnKeyType="send"
+                      onSubmitEditing={handleSendCode}
+                      autoFocus
+                    />
+                  </View>
+                </View>
 
-            {/* Password */}
-            <View style={s.field}>
-              <Text style={[s.label, { color: colors.textMuted }]}>
-                Password
-              </Text>
-              <View
-                style={[
-                  s.inputRow,
-                  {
-                    borderColor: focused === "password" ? blue : colors.border,
-                    backgroundColor: colors.background,
-                  },
-                ]}
-              >
-                <LockIcon
-                  color={focused === "password" ? blue : colors.textMuted}
-                />
-                <TextInput
-                  style={[s.input, { color: colors.text }]}
-                  placeholder="••••••••"
-                  placeholderTextColor={colors.textMuted}
-                  secureTextEntry={!showPassword}
-                  value={password}
-                  onChangeText={(v) => {
-                    setPassword(v);
-                    setError("");
-                  }}
-                  onFocus={() => setFocused("password")}
-                  onBlur={() => setFocused(null)}
-                  returnKeyType="done"
-                  onSubmitEditing={handleSignIn}
-                />
-                <Pressable
-                  onPress={() => setShowPassword((v) => !v)}
-                  hitSlop={8}
-                >
-                  {showPassword ? (
-                    <EyeOffIcon color={colors.textMuted} />
-                  ) : (
-                    <EyeIcon color={colors.textMuted} />
-                  )}
-                </Pressable>
-              </View>
-            </View>
-
-            {/* Error message */}
-            {!!error && (
-              <View
-                style={[s.errorBox, { backgroundColor: colors.danger + "15" }]}
-              >
-                <Text style={[s.errorText, { color: colors.danger }]}>
-                  {error}
-                </Text>
-              </View>
-            )}
-
-            {/* Submit */}
-            <Pressable
-              onPress={handleSignIn}
-              disabled={!canSubmit && !loading}
-              style={s.ctaWrap}
-            >
-              <LinearGradient
-                colors={
-                  canSubmit || loading
-                    ? [blue, blueDark]
-                    : [colors.border, colors.border]
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={s.ctaBtn}
-              >
-                {loading ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <>
-                    <Text style={s.ctaText}>Sign In</Text>
-                    <LoginIcon color="#fff" />
-                  </>
+                {!!error && (
+                  <View
+                    style={[
+                      s.errorBox,
+                      { backgroundColor: colors.danger + "15" },
+                    ]}
+                  >
+                    <Text style={[s.errorText, { color: colors.danger }]}>
+                      {error}
+                    </Text>
+                  </View>
                 )}
-              </LinearGradient>
-            </Pressable>
-          </View>
+
+                <Pressable
+                  onPress={handleSendCode}
+                  disabled={!emailValid || sending}
+                  style={s.ctaWrap}
+                >
+                  <LinearGradient
+                    colors={
+                      emailValid || sending
+                        ? [blue, blueDark]
+                        : [colors.border, colors.border]
+                    }
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={s.ctaBtn}
+                  >
+                    {sending ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <>
+                        <Text style={s.ctaText}>Send Code</Text>
+                        <LoginIcon color="#fff" />
+                      </>
+                    )}
+                  </LinearGradient>
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <View style={s.shieldWrap}>
+                  <View
+                    style={[s.shieldBadge, { backgroundColor: blue + "1a" }]}
+                  >
+                    <ShieldIcon color={blue} />
+                  </View>
+                </View>
+
+                <View style={s.field}>
+                  <TextInput
+                    ref={otpInputRef}
+                    style={[
+                      s.otpInput,
+                      {
+                        color: colors.text,
+                        borderColor: otpFocused ? blue : colors.border,
+                        backgroundColor: colors.background,
+                      },
+                    ]}
+                    placeholder="123456"
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="number-pad"
+                    value={otp}
+                    onChangeText={handleOtpChange}
+                    onFocus={() => setOtpFocused(true)}
+                    onBlur={() => setOtpFocused(false)}
+                    maxLength={6}
+                    textAlign="center"
+                    returnKeyType="done"
+                    onSubmitEditing={() => handleVerify(otp)}
+                  />
+
+                  <View style={s.timerRow}>
+                    {timer > 0 ? (
+                      <Text style={[s.timerText, { color: blue }]}>
+                        Code expires in {formatTime(timer)}
+                      </Text>
+                    ) : (
+                      <Text style={[s.timerText, { color: colors.danger }]}>
+                        Code expired
+                      </Text>
+                    )}
+                    <Pressable onPress={handleResend} disabled={resending || timer > 0}>
+                      <Text
+                        style={[
+                          s.resendText,
+                          {
+                            color: timer > 0 ? colors.textMuted : blue,
+                            opacity: resending ? 0.6 : 1,
+                          },
+                        ]}
+                      >
+                        {resending ? "Sending…" : "Resend Code"}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+
+                {!!error && (
+                  <View
+                    style={[
+                      s.errorBox,
+                      { backgroundColor: colors.danger + "15" },
+                    ]}
+                  >
+                    <Text style={[s.errorText, { color: colors.danger }]}>
+                      {error}
+                    </Text>
+                  </View>
+                )}
+
+                <Pressable
+                  onPress={() => handleVerify(otp)}
+                  disabled={(otp.length !== 6 && !verifying) || verifying}
+                  style={s.ctaWrap}
+                >
+                  <LinearGradient
+                    colors={
+                      otp.length === 6 || verifying
+                        ? [blue, blueDark]
+                        : [colors.border, colors.border]
+                    }
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={s.ctaBtn}
+                  >
+                    {verifying ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <>
+                        <Text style={s.ctaText}>Verify & Sign In</Text>
+                        <LoginIcon color="#fff" />
+                      </>
+                    )}
+                  </LinearGradient>
+                </Pressable>
+
+                <Pressable
+                  onPress={handleChangeEmail}
+                  disabled={verifying}
+                  style={s.changeEmailWrap}
+                >
+                  <Text style={[s.changeEmailText, { color: colors.textMuted }]}>
+                    Wrong email?{" "}
+                    <Text style={{ color: blue, fontWeight: "700" }}>
+                      Change it
+                    </Text>
+                  </Text>
+                </Pressable>
+              </>
+            )}
+          </Animated.View>
 
           {/* ── Footer note ── */}
           <Text style={[s.footNote, { color: colors.textMuted }]}>
@@ -438,6 +552,34 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
   },
   input: { flex: 1, fontSize: 15, height: "100%" },
+
+  // OTP step
+  shieldWrap: { alignItems: "center", marginBottom: 20 },
+  shieldBadge: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  otpInput: {
+    height: 64,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    fontSize: 28,
+    fontWeight: "800",
+    letterSpacing: 10,
+  },
+  timerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 10,
+  },
+  timerText: { fontSize: 12.5, fontWeight: "600" },
+  resendText: { fontSize: 12.5, fontWeight: "800" },
+  changeEmailWrap: { marginTop: 16, alignItems: "center" },
+  changeEmailText: { fontSize: 13, fontWeight: "500" },
 
   errorBox: { borderRadius: 12, padding: 12, marginBottom: 16 },
   errorText: { fontSize: 12.5, fontWeight: "600", lineHeight: 18 },

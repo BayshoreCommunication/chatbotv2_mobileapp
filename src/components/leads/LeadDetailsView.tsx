@@ -1,15 +1,31 @@
 import { useTheme } from "@/theme";
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import {
+  ActivityIndicator,
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { ChevronLeftIcon, EnvelopeIcon, FileIcon, PhoneIcon, RefreshIcon } from "./icons";
+import {
+  CalendarIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  EnvelopeIcon,
+  FileIcon,
+  PhoneIcon,
+  RefreshIcon,
+} from "./icons";
 import { Lead } from "./types";
+
+const CONTACTED_OPTIONS: { value: boolean; label: string }[] = [
+  { value: false, label: "Not contacted" },
+  { value: true, label: "Contacted" },
+];
 
 function getInitials(name: string | null): string {
   if (!name?.trim()) return "?";
@@ -31,17 +47,45 @@ function formatDateTime(value: string): string {
   });
 }
 
+function formatAppointment(iso: string | null): { label: string; isPast: boolean } | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return {
+    label: date.toLocaleString([], {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }),
+    isPast: date.getTime() < Date.now(),
+  };
+}
+
 export function LeadDetailsView({
   lead,
   onBack,
   onDelete,
+  onToggleContacted,
 }: {
   lead: Lead;
   onBack: () => void;
   onDelete: () => void;
+  onToggleContacted: (next: boolean) => Promise<void>;
 }) {
   const { colors } = useTheme();
   const title = lead.name?.trim() || "Unnamed visitor";
+  const [togglingContacted, setTogglingContacted] = useState(false);
+  const [contactedMenuOpen, setContactedMenuOpen] = useState(false);
+  const appt = formatAppointment(lead.appointment_time);
+
+  const handleToggleContacted = async (next: boolean) => {
+    setContactedMenuOpen(false);
+    if (next === lead.is_contacted || togglingContacted) return;
+    setTogglingContacted(true);
+    await onToggleContacted(next);
+    setTogglingContacted(false);
+  };
 
   const handleCall = () => {
     if (lead.phone) Linking.openURL(`tel:${lead.phone}`);
@@ -152,6 +196,123 @@ export function LeadDetailsView({
             colors={colors}
             last
           />
+        </View>
+
+        {/* Status card — contacted toggle + appointment */}
+        <View
+          style={[
+            s.card,
+            {
+              backgroundColor: colors.surfaceElevated,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <Text style={[s.cardTitle, { color: colors.text }]}>Status</Text>
+
+          <View style={[s.statusRow, { borderBottomColor: colors.border }]}>
+            <Text style={[s.detailLabel, { color: colors.textMuted }]}>
+              Contacted
+            </Text>
+            <Pressable
+              onPress={() => setContactedMenuOpen(true)}
+              disabled={togglingContacted}
+              style={[
+                s.dropdownField,
+                {
+                  backgroundColor: lead.is_contacted ? colors.success + "1f" : colors.surface,
+                  borderColor: lead.is_contacted ? colors.success + "55" : colors.border,
+                },
+              ]}
+            >
+              {togglingContacted ? (
+                <ActivityIndicator size="small" color={colors.textMuted} />
+              ) : (
+                <>
+                  <Text
+                    style={[
+                      s.dropdownFieldText,
+                      { color: lead.is_contacted ? colors.success : colors.text },
+                    ]}
+                  >
+                    {lead.is_contacted ? "Contacted" : "Not contacted"}
+                  </Text>
+                  <ChevronDownIcon color={lead.is_contacted ? colors.success : colors.textMuted} />
+                </>
+              )}
+            </Pressable>
+          </View>
+
+          <Modal
+            visible={contactedMenuOpen}
+            transparent
+            animationType="fade"
+            onRequestClose={() => setContactedMenuOpen(false)}
+          >
+            <Pressable style={s.menuOverlay} onPress={() => setContactedMenuOpen(false)}>
+              <View
+                style={[s.menuSheet, { backgroundColor: colors.surfaceElevated }]}
+              >
+                <Text style={[s.menuTitle, { color: colors.textMuted }]}>
+                  Contacted status
+                </Text>
+                {CONTACTED_OPTIONS.map((opt) => {
+                  const selected = opt.value === lead.is_contacted;
+                  return (
+                    <Pressable
+                      key={String(opt.value)}
+                      onPress={() => handleToggleContacted(opt.value)}
+                      style={[
+                        s.menuOption,
+                        selected && { backgroundColor: colors.surface },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          s.menuOptionText,
+                          { color: selected ? colors.text : colors.textMuted },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                      {selected && <CheckIcon color={colors.primary} />}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </Pressable>
+          </Modal>
+
+          <View style={s.statusRowLast}>
+            <View style={s.detailIcon}>
+              <CalendarIcon color={colors.textMuted} />
+            </View>
+            <Text style={[s.detailLabel, { color: colors.textMuted }]}>
+              Appointment
+            </Text>
+            {appt ? (
+              <View
+                style={[
+                  s.apptBadge,
+                  { backgroundColor: appt.isPast ? colors.success + "1f" : colors.primaryLight },
+                ]}
+              >
+                <Text
+                  style={[
+                    s.apptBadgeText,
+                    { color: appt.isPast ? colors.success : colors.primary },
+                  ]}
+                >
+                  {appt.isPast ? "Confirmed · " : ""}
+                  {appt.label}
+                </Text>
+              </View>
+            ) : (
+              <Text style={[s.detailValue, { color: colors.text }]}>
+                No appointment scheduled
+              </Text>
+            )}
+          </View>
         </View>
 
         {/* Message card */}
@@ -266,6 +427,65 @@ const s = StyleSheet.create({
     flexShrink: 1,
     maxWidth: "55%",
   },
+
+  statusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  statusRowLast: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+  },
+  dropdownField: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    minWidth: 130,
+    justifyContent: "center",
+  },
+  dropdownFieldText: { fontSize: 12.5, fontWeight: "700" },
+  apptBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  apptBadgeText: { fontSize: 12, fontWeight: "700" },
+
+  menuOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  menuSheet: {
+    width: "100%",
+    maxWidth: 320,
+    borderRadius: 16,
+    padding: 10,
+  },
+  menuTitle: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    paddingHorizontal: 10,
+    paddingTop: 6,
+    paddingBottom: 10,
+  },
+  menuOption: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  menuOptionText: { fontSize: 14, fontWeight: "600" },
 
   messageText: { fontSize: 14, lineHeight: 21 },
 });

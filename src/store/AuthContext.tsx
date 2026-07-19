@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { getExpoPushToken, registerDeviceToken, unregisterDeviceToken } from "@/lib/pushNotifications";
 
 const STORAGE_KEY_TOKEN = "bayai_access_token";
 const STORAGE_KEY_USER  = "bayai_user";
@@ -11,17 +12,20 @@ export type AuthUser = {
   role?: string;
   hasPaidSubscription?: boolean;
   subscriptionType?:    string;
+  isTeamMember?:        boolean;
 };
 
+type ActionResult = { ok: true } | { ok: false; message: string };
 type SigninResult = { ok: true } | { ok: false; message: string };
 
 type AuthState = {
-  isLoggedIn:  boolean;
-  isLoading:   boolean;
-  user:        AuthUser | null;
-  accessToken: string | null;
-  signin:      (email: string, password: string) => Promise<SigninResult>;
-  logout:      () => Promise<void>;
+  isLoggedIn:      boolean;
+  isLoading:       boolean;
+  user:            AuthUser | null;
+  accessToken:     string | null;
+  requestLoginOtp: (email: string) => Promise<ActionResult>;
+  verifyLoginOtp:  (email: string, otpCode: string) => Promise<SigninResult>;
+  logout:          () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -41,34 +45,105 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (token && userJson) {
           setAccessToken(token);
           setUser(JSON.parse(userJson) as AuthUser);
+          void syncPushToken(token);
         }
       } catch {}
       setLoading(false);
     })();
   }, []);
 
-  // TODO: replace with the real /api/v1/auth/signin call later
-  const signin = async (email: string, _password: string): Promise<SigninResult> => {
-    const authUser: AuthUser = {
-      id:    "local-demo-user",
-      email,
-      name:  email,
-      role:  "owner",
-      hasPaidSubscription: false,
-      subscriptionType:    "free",
-    };
+  // Re-registers the device's Expo push token against this account — safe
+  // to call on every launch/login since the backend just dedupes via
+  // $addToSet. Never throws: push setup must not block sign-in.
+  const syncPushToken = async (apiToken: string) => {
+    try {
+      const expoPushToken = await getExpoPushToken();
+      if (expoPushToken) await registerDeviceToken(apiToken, expoPushToken);
+    } catch {}
+  };
 
-    await Promise.all([
-      SecureStore.setItemAsync(STORAGE_KEY_TOKEN, "local-demo-token"),
-      SecureStore.setItemAsync(STORAGE_KEY_USER, JSON.stringify(authUser)),
-    ]);
+  const requestLoginOtp = async (email: string): Promise<ActionResult> => {
+    try {
+      const res = await fetch(
+        `${process.env.EXPO_PUBLIC_API_URL}/api/v1/auth/request-login-otp`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        },
+      );
 
-    setAccessToken("local-demo-token");
-    setUser(authUser);
-    return { ok: true };
+      const data = await res.json();
+
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: data?.detail ?? "Failed to send sign-in code.",
+        };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, message: "Network error. Check your connection and try again." };
+    }
+  };
+
+  const verifyLoginOtp = async (email: string, otpCode: string): Promise<SigninResult> => {
+    try {
+      const res = await fetch(
+        `${process.env.EXPO_PUBLIC_API_URL}/api/v1/auth/verify-login-otp`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, otp_code: otpCode }),
+        },
+      );
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: data?.detail ?? "Invalid or expired code.",
+        };
+      }
+
+      const token: string = data?.access_token ?? "";
+
+      if (!token || !data?.user_id) {
+        return { ok: false, message: "Sign-in failed. Please try again." };
+      }
+
+      const authUser: AuthUser = {
+        id:                  String(data.user_id),
+        email,
+        name:                data.company_name ?? email,
+        role:                data.role,
+        hasPaidSubscription: data.has_paid_subscription ?? false,
+        subscriptionType:    data.subscription_type ?? "free",
+        isTeamMember:        data.is_team_member ?? false,
+      };
+
+      await Promise.all([
+        SecureStore.setItemAsync(STORAGE_KEY_TOKEN, token),
+        SecureStore.setItemAsync(STORAGE_KEY_USER, JSON.stringify(authUser)),
+      ]);
+
+      setAccessToken(token);
+      setUser(authUser);
+      void syncPushToken(token);
+      return { ok: true };
+    } catch {
+      return { ok: false, message: "Network error. Check your connection and try again." };
+    }
   };
 
   const logout = async () => {
+    if (accessToken) {
+      try {
+        const expoPushToken = await getExpoPushToken();
+        if (expoPushToken) await unregisterDeviceToken(accessToken, expoPushToken);
+      } catch {}
+    }
     await Promise.all([
       SecureStore.deleteItemAsync(STORAGE_KEY_TOKEN),
       SecureStore.deleteItemAsync(STORAGE_KEY_USER),
@@ -79,7 +154,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ isLoggedIn: !!accessToken, isLoading, user, accessToken, signin, logout }}
+      value={{
+        isLoggedIn: !!accessToken,
+        isLoading,
+        user,
+        accessToken,
+        requestLoginOtp,
+        verifyLoginOtp,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>
