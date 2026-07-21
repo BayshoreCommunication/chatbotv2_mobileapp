@@ -304,7 +304,7 @@ export function AccountDetailsView() {
                   <XIcon color={colors.text} size={16} />
                 </Pressable>
                 <Pressable onPress={handleSave} disabled={saving} style={[s.iconBtn, { backgroundColor: colors.primary }]} hitSlop={8}>
-                  {saving ? <ActivityIndicator size="small" color="#fff" /> : <SaveIcon color="#fff" size={16} />}
+                  {saving ? <ActivityIndicator size="small" color={colors.primaryText} /> : <SaveIcon color={colors.primaryText} size={16} />}
                 </Pressable>
               </>
             )}

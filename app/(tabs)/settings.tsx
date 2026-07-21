@@ -1,5 +1,6 @@
 import { Text } from "@/components";
 import { AccountDetailsView } from "@/components/userSettings/AccountDetailsView";
+import { config } from "@/constants/config";
 import { useAuth } from "@/store/AuthContext";
 import { useTheme } from "@/theme";
 import { useRouter } from "expo-router";
@@ -98,7 +99,7 @@ export default function SettingsScreen() {
           variant="caption"
           style={{ color: colors.textMuted, textAlign: "center", marginTop: 4 }}
         >
-          BayAI App · Version 1.0.0
+          GoConverto App · Version {config.appVersion}
         </Text>
       </ScrollView>
     </SafeAreaView>

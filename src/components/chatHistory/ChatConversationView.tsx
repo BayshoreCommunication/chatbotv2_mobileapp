@@ -193,7 +193,7 @@ export function ChatConversationView({
                     : [s.userBubble, { backgroundColor: colors.primary }],
                 ]}
               >
-                <Text style={[s.bubbleText, { color: isAssistant ? colors.text : "#fff" }]}>{msg.content}</Text>
+                <Text style={[s.bubbleText, { color: isAssistant ? colors.text : colors.primaryText }]}>{msg.content}</Text>
               </View>
               <View style={[s.metaRow, isAssistant ? s.metaRowRight : s.metaRowLeft]}>
                 <Text style={[s.metaTime, { color: colors.textMuted }]}>{formatTimestamp(msg.timestamp)}</Text>
@@ -247,7 +247,7 @@ export function ChatConversationView({
             disabled={!canSend}
             style={[s.sendBtn, { backgroundColor: canSend ? colors.primary : colors.border }]}
           >
-            <SendIcon color="#fff" />
+            <SendIcon color={colors.primaryText} />
           </Pressable>
         </View>
       )}

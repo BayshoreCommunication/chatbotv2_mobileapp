@@ -1,41 +1,44 @@
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import { Animated, Image, StyleSheet, Text, View } from "react-native";
+import { useTheme } from "@/theme";
 
 // ── Brand tokens ─────────────────────────────────────────────────────────────
-const BG = "#ffffff"; // clean white background
-const BLUE = "#1447E6"; // primary brand color
-const WHITE = "#ffffff";
+const PRIMARY = "#00E0DA"; // Go Converto teal — accents, glow, progress
+const THUNDER_BLACK = "#2D2D2D"; // dark-mode background
+const WHITE = "#FFFFFF"; // light-mode background
 
-// ── Logo mark — chat bubble ────────────────────────────────────────────────────
-function LogoMark({ size, color }: { size: number; color: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M12 3C7.03 3 3 6.58 3 11c0 2.4 1.1 4.57 2.87 6.1L5 21l4.27-1.53C10.39 19.8 11.18 20 12 20c4.97 0 9-3.58 9-9s-4.03-8-9-8z"
-        fill={color}
-      />
-    </Svg>
-  );
-}
+const LOGO_WHITE = require("../../assets/logo/go-converto-logo-white.png");
+const LOGO_BLACK = require("../../assets/logo/go-converto-logo-black.png");
+
+// Logo asset aspect ratio (source: 1387×312)
+const LOGO_ASPECT = 1387 / 312;
+const LOGO_WIDTH = 220;
+const LOGO_HEIGHT = LOGO_WIDTH / LOGO_ASPECT;
 
 interface Props {
   onFinish: () => void;
 }
 
 export function AppSplashScreen({ onFinish }: Props) {
+  const { isDark } = useTheme();
+
+  const BG = isDark ? THUNDER_BLACK : WHITE;
+  const TEXT = isDark ? WHITE : THUNDER_BLACK;
+  const TEXT_MUTED = isDark ? "#A8A8A8" : "#6B6B6B";
+  const logoSource = isDark ? LOGO_WHITE : LOGO_BLACK;
+
   const screenOpacity = useRef(new Animated.Value(0)).current;
 
   // Logo
-  const logoScale = useRef(new Animated.Value(0.6)).current;
+  const logoScale = useRef(new Animated.Value(0.85)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
 
   // Soft glow ring
   const ringScale = useRef(new Animated.Value(0.5)).current;
   const ringOpacity = useRef(new Animated.Value(0)).current;
 
-  // Text group
+  // Tagline
   const textOpacity = useRef(new Animated.Value(0)).current;
   const textY = useRef(new Animated.Value(14)).current;
 
@@ -78,15 +81,22 @@ export function AppSplashScreen({ onFinish }: Props) {
           duration: 1000,
           useNativeDriver: true,
         }),
-        Animated.timing(ringOpacity, {
-          toValue: 0,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
+        Animated.sequence([
+          Animated.timing(ringOpacity, {
+            toValue: 0.25,
+            duration: 300,
+            useNativeDriver: true,
+          }),
+          Animated.timing(ringOpacity, {
+            toValue: 0,
+            duration: 700,
+            useNativeDriver: true,
+          }),
+        ]),
       ]),
     ]).start();
 
-    // Text slides up
+    // Tagline slides up
     Animated.sequence([
       Animated.delay(400),
       Animated.parallel([
@@ -143,8 +153,15 @@ export function AppSplashScreen({ onFinish }: Props) {
   }, []);
 
   return (
-    <Animated.View style={[s.wrap, { opacity: screenOpacity }]} pointerEvents="none">
-      <StatusBar style="dark" backgroundColor={BG} translucent={false} />
+    <Animated.View
+      style={[s.wrap, { backgroundColor: BG, opacity: screenOpacity }]}
+      pointerEvents="none"
+    >
+      <StatusBar
+        style={isDark ? "light" : "dark"}
+        backgroundColor={BG}
+        translucent={false}
+      />
 
       {/* ── Centre cluster ── */}
       <View style={s.center}>
@@ -153,13 +170,14 @@ export function AppSplashScreen({ onFinish }: Props) {
           style={[
             s.ring,
             {
+              backgroundColor: PRIMARY,
               opacity: ringOpacity,
               transform: [{ scale: ringScale }],
             },
           ]}
         />
 
-        {/* Logo container */}
+        {/* Logo */}
         <Animated.View
           style={[
             s.logoWrap,
@@ -169,10 +187,10 @@ export function AppSplashScreen({ onFinish }: Props) {
             },
           ]}
         >
-          <LogoMark size={LOGO_SIZE - 56} color={WHITE} />
+          <Image source={logoSource} style={s.logoImage} resizeMode="contain" />
         </Animated.View>
 
-        {/* App name + subtitle */}
+        {/* Tagline */}
         <Animated.View
           style={[
             s.textBlock,
@@ -182,16 +200,17 @@ export function AppSplashScreen({ onFinish }: Props) {
             },
           ]}
         >
-          <Text style={s.appName}>BayAI</Text>
-          <Text style={s.appSub}>AI-Powered Assistant</Text>
+          <Text style={[s.appSub, { color: PRIMARY }]}>AI-Powered Assistant</Text>
         </Animated.View>
 
         {/* Loading bar */}
-        <View style={s.barTrack}>
+        <View style={[s.barTrack, { backgroundColor: `${PRIMARY}33` }]}>
           <Animated.View
             style={[
               s.barFill,
               {
+                backgroundColor: PRIMARY,
+                shadowColor: PRIMARY,
                 width: barWidth.interpolate({
                   inputRange: [0, 1],
                   outputRange: ["0%", "100%"],
@@ -202,7 +221,7 @@ export function AppSplashScreen({ onFinish }: Props) {
         </View>
       </View>
 
-      {/* ── Footer — Facebook "from Meta" style ── */}
+      {/* ── Footer ── */}
       <Animated.View
         style={[
           s.footer,
@@ -212,20 +231,17 @@ export function AppSplashScreen({ onFinish }: Props) {
           },
         ]}
       >
-        <Text style={s.footerFrom}>from</Text>
-        <Text style={s.footerName}>Bayshore</Text>
+        <Text style={[s.footerFrom, { color: TEXT_MUTED }]}>from</Text>
+        <Text style={[s.footerName, { color: TEXT }]}>Bayshore Communication</Text>
       </Animated.View>
     </Animated.View>
   );
 }
 
 // ── Styles ────────────────────────────────────────────────────────────────────
-const LOGO_SIZE = 120;
-
 const s = StyleSheet.create({
   wrap: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: BG,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 999,
@@ -238,49 +254,36 @@ const s = StyleSheet.create({
     paddingBottom: 40,
   },
 
-  // Glow ring
+  // Glow ring — soft ellipse behind the wordmark
   ring: {
     position: "absolute",
-    width: LOGO_SIZE + 20,
-    height: LOGO_SIZE + 20,
-    borderRadius: (LOGO_SIZE + 20) / 2,
-    backgroundColor: BLUE,
+    width: LOGO_WIDTH * 1.1,
+    height: LOGO_HEIGHT * 3.2,
+    borderRadius: LOGO_HEIGHT * 1.6,
   },
 
   // Logo
   logoWrap: {
-    width: LOGO_SIZE,
-    height: LOGO_SIZE,
-    borderRadius: LOGO_SIZE / 2,
-    backgroundColor: BLUE,
+    width: LOGO_WIDTH,
+    height: LOGO_HEIGHT,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: BLUE,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 28,
-    elevation: 14,
+  },
+  logoImage: {
+    width: LOGO_WIDTH,
+    height: LOGO_HEIGHT,
   },
 
-  // Text block
+  // Tagline
   textBlock: {
     alignItems: "center",
     marginTop: 26,
   },
-  appName: {
-    fontSize: 30,
-    fontWeight: "800",
-    color: "#111111",
-    letterSpacing: 0.4,
-  },
   appSub: {
     fontSize: 12,
     fontWeight: "600",
-    color: BLUE,
     letterSpacing: 2.4,
     textTransform: "uppercase",
-    marginTop: 6,
-    opacity: 0.85,
   },
 
   // Progress bar
@@ -288,15 +291,12 @@ const s = StyleSheet.create({
     width: 160,
     height: 3,
     borderRadius: 2,
-    backgroundColor: `${BLUE}22`,
     marginTop: 42,
     overflow: "hidden",
   },
   barFill: {
     height: "100%",
     borderRadius: 2,
-    backgroundColor: BLUE,
-    shadowColor: BLUE,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 1,
     shadowRadius: 6,
@@ -310,25 +310,13 @@ const s = StyleSheet.create({
     alignItems: "center",
     gap: 2,
   },
-  footerLogo: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    backgroundColor: BLUE,
-    alignItems: "center",
-    justifyContent: "center",
-    opacity: 0.85,
-    marginBottom: 2,
-  },
   footerFrom: {
     fontSize: 11,
-    color: "#999999",
     letterSpacing: 0.3,
   },
   footerName: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#333333",
     letterSpacing: 0.2,
   },
 });

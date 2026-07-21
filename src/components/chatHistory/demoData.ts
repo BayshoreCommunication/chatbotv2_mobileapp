@@ -95,7 +95,7 @@ export const DEMO_SESSIONS: ChatSession[] = [
     exchange_count: 1,
     messages: [
       { role: "user", content: "Hello", timestamp: minsAgo(1441) },
-      { role: "assistant", content: "Hello! I'm Gina, your BayAI assistant 👋 How can I help you today?", timestamp: minsAgo(1440) },
+      { role: "assistant", content: "Hello! I'm Gina, your GoConverto assistant 👋 How can I help you today?", timestamp: minsAgo(1440) },
       { role: "user", content: "Just browsing for now, thanks", timestamp: minsAgo(1440) },
     ],
   },

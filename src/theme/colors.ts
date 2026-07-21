@@ -1,10 +1,11 @@
 // ============================================================
-//  BayAI Brand Palette — Blue / White / Black
+//  Go Converto Brand Palette — Teal / Thunder Black / White
 // ============================================================
 
 export const palette = {
   white: "#FFFFFF",
   black: "#000000",
+  thunderBlack: "#2D2D2D",
 
   // Neutrals
   zinc50:  "#FAFAFA",
@@ -19,18 +20,17 @@ export const palette = {
   zinc900: "#18181B",
   zinc950: "#09090B",
 
-  // ── Primary: Blue (#1447E6) ──
-  blue50:  "#EEF2FF",
-  blue100: "#DCE5FF",
-  blue200: "#B9CCFF",
-  blue300: "#8FA8FA",
-  blue400: "#5478EC",
-  blue500: "#1447E6", // Base
-  blue600: "#113CC4",
-  blue700: "#0E32A1",
-  blue800: "#0B277F",
-  blue900: "#081C5C",
-  blue950: "#05123A",
+  // ── Primary: Teal (#00E0DA) ──
+  teal50:  "#E0FFFE",
+  teal100: "#B8FBF8",
+  teal200: "#80F5F0",
+  teal300: "#40EBE5",
+  teal400: "#12D9D2",
+  teal500: "#00E0DA", // Base — exact brand primary
+  teal600: "#00B8B3",
+  teal700: "#006F6B", // Deep, WCAG-AA readable as text/border on white
+  teal800: "#005956",
+  teal900: "#003330",
 
   // Semantic
   red500:   "#ef4444",
@@ -39,9 +39,16 @@ export const palette = {
 } as const;
 
 // ── Token type ──────────────────────────────────────────────────────────────
-// primary   = Blue  #1447E6  ← MAIN brand colour
-// secondary = Black/White neutral accent
-// teal      = supporting blue tint
+// primary   = Teal          #00E0DA  ← MAIN brand colour (fills, accents)
+// secondary = Thunder Black / White neutral accent
+// teal      = supporting teal tint
+//
+// `primary` is a bright, light accent — great as a fill or against Thunder
+// Black, but too light for body text/icons directly on a white page. Use
+// `primaryDark` for that (it flips per theme: deep teal on light backgrounds,
+// bright teal on dark ones) and `primaryText` for content drawn on top of a
+// `primary`-filled surface (always Thunder Black — the fill is equally bright
+// in both themes).
 export type ThemeColors = {
   background: string;
   surface: string;
@@ -49,17 +56,17 @@ export type ThemeColors = {
   border: string;
   text: string;
   textMuted: string;
-  // Primary — Blue #1447E6
+  // Primary — Teal #00E0DA
   primary: string;
   primaryLight: string;
   primaryDark: string;
   primaryText: string;
-  // Secondary — neutral black/white accent
+  // Secondary — Thunder Black/white accent
   secondary: string;
   secondaryLight: string;
   secondaryDark: string;
   secondaryText: string;
-  // Teal — supporting blue tint
+  // Teal — supporting teal tint
   teal: string;
   tealLight: string;
   tealText: string;
@@ -74,25 +81,25 @@ export const lightColors: ThemeColors = {
   surface:         palette.zinc50,
   surfaceElevated: palette.white,
   border:          palette.zinc200,
-  text:            palette.black,
+  text:            palette.thunderBlack,
   textMuted:       palette.zinc500,
 
-  // 🔵 Primary = Blue
-  primary:      palette.blue500,    // #1447E6
-  primaryLight: palette.blue50,     // #EEF2FF
-  primaryDark:  palette.blue700,    // #0E32A1
-  primaryText:  palette.white,
+  // 🩵 Primary = Teal
+  primary:      palette.teal500,    // #00E0DA — fills, badges, progress
+  primaryLight: palette.teal50,     // #E0FFFE — tinted washes
+  primaryDark:  palette.teal700,    // #006F6B — readable text/icons/borders on white
+  primaryText:  palette.thunderBlack, // content drawn on top of a primary fill
 
-  // ⚫ Secondary = Black/neutral
-  secondary:      palette.zinc900,
+  // ⚫ Secondary = Thunder Black/neutral
+  secondary:      palette.thunderBlack,
   secondaryLight: palette.zinc100,
   secondaryDark:  palette.black,
   secondaryText:  palette.white,
 
-  // 🩵 Teal = supporting blue tint
-  teal:      palette.blue400,
-  tealLight: palette.blue50,
-  tealText:  palette.white,
+  // 🩵 Teal = supporting tint
+  teal:      palette.teal400,
+  tealLight: palette.teal50,
+  tealText:  palette.thunderBlack,
 
   danger:  palette.red500,
   success: palette.green500,
@@ -100,29 +107,29 @@ export const lightColors: ThemeColors = {
 };
 
 export const darkColors: ThemeColors = {
-  background:      palette.black,
-  surface:         "#121212",
-  surfaceElevated: "#1e1e1e",
-  border:          "#2e2e2e",
+  background:      palette.thunderBlack, // #2D2D2D
+  surface:         "#383838",
+  surfaceElevated: "#434343",
+  border:          "#4D4D4D",
   text:            palette.white,
-  textMuted:       palette.zinc400,
+  textMuted:       "#A8A8A8",
 
-  // 🔵 Primary = Blue (lighter for contrast on black)
-  primary:      palette.blue400,    // #5478EC
-  primaryLight: "#10204d",
-  primaryDark:  palette.blue200,
-  primaryText:  palette.white,
+  // 🩵 Primary = Teal (same bright brand value — reads great on Thunder Black)
+  primary:      palette.teal500,    // #00E0DA
+  primaryLight: "#0F3E3C",
+  primaryDark:  palette.teal300,    // lighter teal for text/icons on Thunder Black
+  primaryText:  palette.thunderBlack, // content drawn on top of a primary fill
 
   // ⚪ Secondary = White/neutral
-  secondary:      palette.zinc100,
-  secondaryLight: "#1f1f1f",
+  secondary:      palette.white,
+  secondaryLight: "#3A3A3A",
   secondaryDark:  palette.white,
-  secondaryText:  palette.black,
+  secondaryText:  palette.thunderBlack,
 
-  // 🩵 Teal = supporting blue tint
-  teal:      palette.blue300,
-  tealLight: "#10204d",
-  tealText:  palette.blue950,
+  // 🩵 Teal = supporting tint
+  teal:      palette.teal300,
+  tealLight: "#0F3E3C",
+  tealText:  palette.thunderBlack,
 
   danger:  palette.red500,
   success: palette.green500,

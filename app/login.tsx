@@ -140,8 +140,9 @@ export default function LoginScreen() {
   const { requestLoginOtp, verifyLoginOtp } = useAuth();
   const router = useRouter();
 
-  const blue = colors.primary;
-  const blueDark = colors.primaryDark;
+  const blue = colors.primary; // brand fill — badges, buttons, progress
+  const blueDark = colors.primaryDark; // readable accent — text/icons/borders on the page
+  const onPrimary = colors.primaryText; // content drawn on top of a `blue` fill
 
   const [step, setStep] = useState<"email" | "otp">("email");
   const [email, setEmail] = useState("");
@@ -272,7 +273,7 @@ export default function LoginScreen() {
                 { backgroundColor: blue, shadowColor: blue },
               ]}
             >
-              <LogoMark size={26} color="#fff" />
+              <LogoMark size={26} color={onPrimary} />
             </View>
             <Text style={[s.title, { color: colors.text }]}>
               {step === "email" ? "Welcome Back" : "Enter Your Code"}
@@ -296,12 +297,12 @@ export default function LoginScreen() {
                     style={[
                       s.inputRow,
                       {
-                        borderColor: focused ? blue : colors.border,
+                        borderColor: focused ? blueDark : colors.border,
                         backgroundColor: colors.background,
                       },
                     ]}
                   >
-                    <EmailIcon color={focused ? blue : colors.textMuted} />
+                    <EmailIcon color={focused ? blueDark : colors.textMuted} />
                     <TextInput
                       style={[s.input, { color: colors.text }]}
                       placeholder="example@gmail.com"
@@ -344,7 +345,7 @@ export default function LoginScreen() {
                   <LinearGradient
                     colors={
                       emailValid || sending
-                        ? [blue, blueDark]
+                        ? [blue, blue]
                         : [colors.border, colors.border]
                     }
                     start={{ x: 0, y: 0 }}
@@ -352,11 +353,11 @@ export default function LoginScreen() {
                     style={s.ctaBtn}
                   >
                     {sending ? (
-                      <ActivityIndicator color="#fff" />
+                      <ActivityIndicator color={onPrimary} />
                     ) : (
                       <>
-                        <Text style={s.ctaText}>Send Code</Text>
-                        <LoginIcon color="#fff" />
+                        <Text style={[s.ctaText, { color: onPrimary }]}>Send Code</Text>
+                        <LoginIcon color={onPrimary} />
                       </>
                     )}
                   </LinearGradient>
@@ -368,7 +369,7 @@ export default function LoginScreen() {
                   <View
                     style={[s.shieldBadge, { backgroundColor: blue + "1a" }]}
                   >
-                    <ShieldIcon color={blue} />
+                    <ShieldIcon color={blueDark} />
                   </View>
                 </View>
 
@@ -379,7 +380,7 @@ export default function LoginScreen() {
                       s.otpInput,
                       {
                         color: colors.text,
-                        borderColor: otpFocused ? blue : colors.border,
+                        borderColor: otpFocused ? blueDark : colors.border,
                         backgroundColor: colors.background,
                       },
                     ]}
@@ -398,7 +399,7 @@ export default function LoginScreen() {
 
                   <View style={s.timerRow}>
                     {timer > 0 ? (
-                      <Text style={[s.timerText, { color: blue }]}>
+                      <Text style={[s.timerText, { color: blueDark }]}>
                         Code expires in {formatTime(timer)}
                       </Text>
                     ) : (
@@ -411,7 +412,7 @@ export default function LoginScreen() {
                         style={[
                           s.resendText,
                           {
-                            color: timer > 0 ? colors.textMuted : blue,
+                            color: timer > 0 ? colors.textMuted : blueDark,
                             opacity: resending ? 0.6 : 1,
                           },
                         ]}
@@ -443,7 +444,7 @@ export default function LoginScreen() {
                   <LinearGradient
                     colors={
                       otp.length === 6 || verifying
-                        ? [blue, blueDark]
+                        ? [blue, blue]
                         : [colors.border, colors.border]
                     }
                     start={{ x: 0, y: 0 }}
@@ -451,11 +452,11 @@ export default function LoginScreen() {
                     style={s.ctaBtn}
                   >
                     {verifying ? (
-                      <ActivityIndicator color="#fff" />
+                      <ActivityIndicator color={onPrimary} />
                     ) : (
                       <>
-                        <Text style={s.ctaText}>Verify & Sign In</Text>
-                        <LoginIcon color="#fff" />
+                        <Text style={[s.ctaText, { color: onPrimary }]}>Verify & Sign In</Text>
+                        <LoginIcon color={onPrimary} />
                       </>
                     )}
                   </LinearGradient>
@@ -468,7 +469,7 @@ export default function LoginScreen() {
                 >
                   <Text style={[s.changeEmailText, { color: colors.textMuted }]}>
                     Wrong email?{" "}
-                    <Text style={{ color: blue, fontWeight: "700" }}>
+                    <Text style={{ color: blueDark, fontWeight: "700" }}>
                       Change it
                     </Text>
                   </Text>
@@ -594,7 +595,6 @@ const s = StyleSheet.create({
     paddingVertical: 16,
   },
   ctaText: {
-    color: "#fff",
     fontSize: 16,
     fontWeight: "800",
     letterSpacing: 0.3,

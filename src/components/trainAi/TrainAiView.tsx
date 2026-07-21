@@ -383,9 +383,9 @@ export function TrainAiView() {
             ]}
           >
             {training ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={colors.primaryText} />
             ) : (
-              <Text style={s.retrainText}>Start training</Text>
+              <Text style={[s.retrainText, { color: colors.primaryText }]}>Start training</Text>
             )}
           </Pressable>
         </View>
@@ -586,8 +586,8 @@ export function TrainAiView() {
               },
             ]}
           >
-            <RefreshIcon color="#fff" />
-            <Text style={s.retrainText}>
+            <RefreshIcon color={colors.primaryText} />
+            <Text style={[s.retrainText, { color: colors.primaryText }]}>
               {training ? "Retraining…" : "Retrain Knowledge Base"}
             </Text>
           </Pressable>
@@ -818,7 +818,7 @@ const s = StyleSheet.create({
     paddingVertical: 14,
     marginBottom: 8,
   },
-  retrainText: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  retrainText: { fontSize: 14, fontWeight: "800" },
   limitText: { fontSize: 12, textAlign: "center", marginBottom: 8 },
 
   menuOverlay: {

@@ -82,9 +82,9 @@ export function NavIcon({ name, color, size = 24, filled = false }: Props) {
             fill={filled ? color : "none"}
           />
           {/* three dots */}
-          <Circle cx="9"  cy="11" r={filled ? 1.1 : 0.9} fill={filled ? "#fff" : color} />
-          <Circle cx="12" cy="11" r={filled ? 1.1 : 0.9} fill={filled ? "#fff" : color} />
-          <Circle cx="15" cy="11" r={filled ? 1.1 : 0.9} fill={filled ? "#fff" : color} />
+          <Circle cx="9"  cy="11" r={filled ? 1.1 : 0.9} fill={filled ? "#2D2D2D" : color} />
+          <Circle cx="12" cy="11" r={filled ? 1.1 : 0.9} fill={filled ? "#2D2D2D" : color} />
+          <Circle cx="15" cy="11" r={filled ? 1.1 : 0.9} fill={filled ? "#2D2D2D" : color} />
         </Svg>
       );
 

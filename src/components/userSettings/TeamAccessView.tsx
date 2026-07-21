@@ -161,7 +161,7 @@ export function TeamAccessView({ isTeamMember = false }: { isTeamMember?: boolea
             style={[s.addIconBtn, { backgroundColor: colors.primary, opacity: atLimit ? 0.5 : 1 }]}
             hitSlop={8}
           >
-            <PlusIcon color="#fff" size={16} />
+            <PlusIcon color={colors.primaryText} size={16} />
           </Pressable>
         </View>
       </View>
@@ -260,11 +260,11 @@ export function TeamAccessView({ isTeamMember = false }: { isTeamMember?: boolea
               style={[s.addBtn, { backgroundColor: colors.primary, opacity: adding ? 0.7 : 1 }]}
             >
               {adding ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={colors.primaryText} />
               ) : (
                 <>
-                  <UserPlusIcon color="#fff" size={16} />
-                  <Text style={[s.addBtnText, { color: "#fff" }]}>Send Invite</Text>
+                  <UserPlusIcon color={colors.primaryText} size={16} />
+                  <Text style={[s.addBtnText, { color: colors.primaryText }]}>Send Invite</Text>
                 </>
               )}
             </Pressable>

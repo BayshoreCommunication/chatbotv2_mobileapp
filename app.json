@@ -33,7 +33,14 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#ffffff"
+          "image": "./assets/logo/go-converto-logo-black.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF",
+          "dark": {
+            "image": "./assets/logo/go-converto-logo-white.png",
+            "backgroundColor": "#2D2D2D"
+          }
         }
       ],
       "expo-asset",
@@ -41,7 +48,7 @@
       [
         "expo-notifications",
         {
-          "color": "#1447E6"
+          "color": "#00E0DA"
         }
       ]
     ],
