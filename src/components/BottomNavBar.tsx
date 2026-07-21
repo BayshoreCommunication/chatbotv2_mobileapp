@@ -29,15 +29,16 @@ const TAB_META: Record<string, { icon: NavIconName; label: string }> = {
 
 // ── Single tab item ───────────────────────────────────────────────────────────
 interface TabItemProps {
-  icon:          NavIconName;
-  label:         string;
-  isActive:      boolean;
-  activeColor:   string;
-  inactiveColor: string;
-  onPress:       () => void;
+  icon:             NavIconName;
+  label:            string;
+  isActive:         boolean;
+  activeColor:      string;
+  inactiveColor:    string;
+  fillContentColor: string;
+  onPress:          () => void;
 }
 
-function TabItem({ icon, label, isActive, activeColor, inactiveColor, onPress }: TabItemProps) {
+function TabItem({ icon, label, isActive, activeColor, inactiveColor, fillContentColor, onPress }: TabItemProps) {
   const iconScale    = useRef(new Animated.Value(1)).current;
   const labelOpacity = useRef(new Animated.Value(isActive ? 1 : 0.55)).current;
 
@@ -65,7 +66,7 @@ function TabItem({ icon, label, isActive, activeColor, inactiveColor, onPress }:
       accessibilityLabel={label}
     >
       <Animated.View style={{ transform: [{ scale: iconScale }] }}>
-        <NavIcon name={icon} color={color} size={24} filled={isActive} />
+        <NavIcon name={icon} color={color} size={24} filled={isActive} fillContentColor={fillContentColor} />
       </Animated.View>
 
       <Animated.Text
@@ -90,7 +91,7 @@ export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
   const { colors } = useTheme();
   const insets      = useSafeAreaInsets();
   const { hidden }  = useTabBarVisibility();
-  const ACTIVE_COLOR = colors.primary; // brand teal, adapts light/dark
+  const ACTIVE_COLOR = colors.secondary; // Thunder Black in light mode, white in dark mode
 
   // Sliding indicator — moves to the active tab
   const screenWidth = Dimensions.get("window").width;
@@ -154,6 +155,7 @@ export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
               isActive={isActive}
               activeColor={ACTIVE_COLOR}
               inactiveColor={colors.textMuted}
+              fillContentColor={colors.secondaryText}
               onPress={() => {
                 const event = navigation.emit({
                   type: "tabPress",

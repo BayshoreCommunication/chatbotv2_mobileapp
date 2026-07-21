@@ -10,7 +10,7 @@ import type { TypographyVariant } from "@/theme/typography";
 
 type TextProps = RNTextProps & {
   variant?: TypographyVariant;
-  color?: "text" | "textMuted" | "primary" | "primaryText" | "danger" | "success";
+  color?: "text" | "textMuted" | "primary" | "primaryText" | "secondaryText" | "danger" | "success";
   align?: TextStyle["textAlign"];
 };
 

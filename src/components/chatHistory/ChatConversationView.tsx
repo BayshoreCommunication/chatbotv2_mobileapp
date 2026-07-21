@@ -190,10 +190,10 @@ export function ChatConversationView({
                   s.bubble,
                   isAssistant
                     ? [s.assistantBubble, { backgroundColor: colors.surface, borderColor: colors.border }]
-                    : [s.userBubble, { backgroundColor: colors.primary }],
+                    : [s.userBubble, { backgroundColor: colors.secondary }],
                 ]}
               >
-                <Text style={[s.bubbleText, { color: isAssistant ? colors.text : colors.primaryText }]}>{msg.content}</Text>
+                <Text style={[s.bubbleText, { color: isAssistant ? colors.text : colors.secondaryText }]}>{msg.content}</Text>
               </View>
               <View style={[s.metaRow, isAssistant ? s.metaRowRight : s.metaRowLeft]}>
                 <Text style={[s.metaTime, { color: colors.textMuted }]}>{formatTimestamp(msg.timestamp)}</Text>
@@ -245,9 +245,9 @@ export function ChatConversationView({
           <Pressable
             onPress={handleSend}
             disabled={!canSend}
-            style={[s.sendBtn, { backgroundColor: canSend ? colors.primary : colors.border }]}
+            style={[s.sendBtn, { backgroundColor: canSend ? colors.secondary : colors.border }]}
           >
-            <SendIcon color={colors.primaryText} />
+            <SendIcon color={colors.secondaryText} />
           </Pressable>
         </View>
       )}

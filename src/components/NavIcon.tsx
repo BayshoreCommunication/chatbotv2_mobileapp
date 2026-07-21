@@ -8,9 +8,13 @@ interface Props {
   color:   string;
   size?:   number;
   filled?: boolean;
+  /** Color for details drawn on top of the `filled` fill (e.g. the chat
+   *  bubble's dots) — needs to contrast with `color` itself, so it can't
+   *  be hardcoded: pass the theme's content-on-`color` token. */
+  fillContentColor?: string;
 }
 
-export function NavIcon({ name, color, size = 24, filled = false }: Props) {
+export function NavIcon({ name, color, size = 24, filled = false, fillContentColor = "#fff" }: Props) {
   const sw = filled ? 2.4 : 1.8;
 
   switch (name) {
@@ -82,9 +86,9 @@ export function NavIcon({ name, color, size = 24, filled = false }: Props) {
             fill={filled ? color : "none"}
           />
           {/* three dots */}
-          <Circle cx="9"  cy="11" r={filled ? 1.1 : 0.9} fill={filled ? "#2D2D2D" : color} />
-          <Circle cx="12" cy="11" r={filled ? 1.1 : 0.9} fill={filled ? "#2D2D2D" : color} />
-          <Circle cx="15" cy="11" r={filled ? 1.1 : 0.9} fill={filled ? "#2D2D2D" : color} />
+          <Circle cx="9"  cy="11" r={filled ? 1.1 : 0.9} fill={filled ? fillContentColor : color} />
+          <Circle cx="12" cy="11" r={filled ? 1.1 : 0.9} fill={filled ? fillContentColor : color} />
+          <Circle cx="15" cy="11" r={filled ? 1.1 : 0.9} fill={filled ? fillContentColor : color} />
         </Svg>
       );
 

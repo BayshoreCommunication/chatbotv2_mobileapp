@@ -303,8 +303,8 @@ export function AccountDetailsView() {
                 <Pressable onPress={handleCancel} disabled={saving} style={[s.iconBtn, { backgroundColor: colors.surface }]} hitSlop={8}>
                   <XIcon color={colors.text} size={16} />
                 </Pressable>
-                <Pressable onPress={handleSave} disabled={saving} style={[s.iconBtn, { backgroundColor: colors.primary }]} hitSlop={8}>
-                  {saving ? <ActivityIndicator size="small" color={colors.primaryText} /> : <SaveIcon color={colors.primaryText} size={16} />}
+                <Pressable onPress={handleSave} disabled={saving} style={[s.iconBtn, { backgroundColor: colors.secondary }]} hitSlop={8}>
+                  {saving ? <ActivityIndicator size="small" color={colors.secondaryText} /> : <SaveIcon color={colors.secondaryText} size={16} />}
                 </Pressable>
               </>
             )}

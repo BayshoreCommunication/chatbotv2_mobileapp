@@ -379,13 +379,13 @@ export function TrainAiView() {
             disabled={trainingDisabled}
             style={[
               s.retrainBtn,
-              { backgroundColor: colors.primary, opacity: trainingDisabled ? 0.6 : 1, marginBottom: 0 },
+              { backgroundColor: colors.secondary, opacity: trainingDisabled ? 0.6 : 1, marginBottom: 0 },
             ]}
           >
             {training ? (
-              <ActivityIndicator color={colors.primaryText} />
+              <ActivityIndicator color={colors.secondaryText} />
             ) : (
-              <Text style={[s.retrainText, { color: colors.primaryText }]}>Start training</Text>
+              <Text style={[s.retrainText, { color: colors.secondaryText }]}>Start training</Text>
             )}
           </Pressable>
         </View>
@@ -581,13 +581,13 @@ export function TrainAiView() {
             style={[
               s.retrainBtn,
               {
-                backgroundColor: colors.primary,
+                backgroundColor: colors.secondary,
                 opacity: training || (updatesLeft !== null && updatesLeft <= 0) ? 0.6 : 1,
               },
             ]}
           >
-            <RefreshIcon color={colors.primaryText} />
-            <Text style={[s.retrainText, { color: colors.primaryText }]}>
+            <RefreshIcon color={colors.secondaryText} />
+            <Text style={[s.retrainText, { color: colors.secondaryText }]}>
               {training ? "Retraining…" : "Retrain Knowledge Base"}
             </Text>
           </Pressable>

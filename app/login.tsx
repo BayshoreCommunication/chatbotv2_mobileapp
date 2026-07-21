@@ -140,9 +140,11 @@ export default function LoginScreen() {
   const { requestLoginOtp, verifyLoginOtp } = useAuth();
   const router = useRouter();
 
-  const blue = colors.primary; // brand fill — badges, buttons, progress
+  const blue = colors.primary; // brand fill — badges, progress
   const blueDark = colors.primaryDark; // readable accent — text/icons/borders on the page
   const onPrimary = colors.primaryText; // content drawn on top of a `blue` fill
+  const buttonBg = colors.secondary; // Thunder Black in light mode, white in dark mode — matches web buttons
+  const buttonFg = colors.secondaryText; // content drawn on top of `buttonBg`
 
   const [step, setStep] = useState<"email" | "otp">("email");
   const [email, setEmail] = useState("");
@@ -345,7 +347,7 @@ export default function LoginScreen() {
                   <LinearGradient
                     colors={
                       emailValid || sending
-                        ? [blue, blue]
+                        ? [buttonBg, buttonBg]
                         : [colors.border, colors.border]
                     }
                     start={{ x: 0, y: 0 }}
@@ -353,11 +355,11 @@ export default function LoginScreen() {
                     style={s.ctaBtn}
                   >
                     {sending ? (
-                      <ActivityIndicator color={onPrimary} />
+                      <ActivityIndicator color={buttonFg} />
                     ) : (
                       <>
-                        <Text style={[s.ctaText, { color: onPrimary }]}>Send Code</Text>
-                        <LoginIcon color={onPrimary} />
+                        <Text style={[s.ctaText, { color: buttonFg }]}>Send Code</Text>
+                        <LoginIcon color={buttonFg} />
                       </>
                     )}
                   </LinearGradient>
@@ -444,7 +446,7 @@ export default function LoginScreen() {
                   <LinearGradient
                     colors={
                       otp.length === 6 || verifying
-                        ? [blue, blue]
+                        ? [buttonBg, buttonBg]
                         : [colors.border, colors.border]
                     }
                     start={{ x: 0, y: 0 }}
@@ -452,11 +454,11 @@ export default function LoginScreen() {
                     style={s.ctaBtn}
                   >
                     {verifying ? (
-                      <ActivityIndicator color={onPrimary} />
+                      <ActivityIndicator color={buttonFg} />
                     ) : (
                       <>
-                        <Text style={[s.ctaText, { color: onPrimary }]}>Verify & Sign In</Text>
-                        <LoginIcon color={onPrimary} />
+                        <Text style={[s.ctaText, { color: buttonFg }]}>Verify & Sign In</Text>
+                        <LoginIcon color={buttonFg} />
                       </>
                     )}
                   </LinearGradient>
