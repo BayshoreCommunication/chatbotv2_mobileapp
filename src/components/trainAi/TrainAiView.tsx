@@ -12,8 +12,6 @@ import { ReactNode, useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,6 +19,16 @@ import {
   View,
 } from "react-native";
 import { COMPANY_TYPE_OPTIONS } from "@/constants/companyTypes";
+import Animated from "react-native-reanimated";
+import {
+  AnimatedModal,
+  itemEntering,
+  listLayout,
+  PressableScale,
+  rowEntering,
+  rowExiting,
+  sectionEntering,
+} from "@/components/motion";
 import {
   BuildingIcon,
   CheckIcon,
@@ -286,18 +294,20 @@ export function TrainAiView() {
       contentContainerStyle={s.scroll}
       showsVerticalScrollIndicator={false}
     >
-      <View style={s.headerRow}>
+      <Animated.View entering={sectionEntering(0)} style={s.headerRow}>
         <View style={{ flex: 1 }}>
           <Text style={[s.headerTitle, { color: colors.text }]}>Train AI</Text>
           <Text style={[s.headerSubtitle, { color: colors.textMuted }]}>
             Keep your chatbot's knowledge base up to date
           </Text>
         </View>
-      </View>
+      </Animated.View>
 
       {!isTrained ? (
         // ── Not yet trained — core "start training" form ──
-        <View
+        <Animated.View
+          entering={sectionEntering(1)}
+          layout={listLayout}
           style={[
             s.card,
             { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
@@ -332,7 +342,8 @@ export function TrainAiView() {
             <Text style={[s.inputLabel, { color: colors.textMuted }]}>
               Company type
             </Text>
-            <Pressable
+            <PressableScale
+              scaleTo={0.98}
               onPress={() => setTypeMenuOpen(true)}
               disabled={training}
               style={[
@@ -345,7 +356,7 @@ export function TrainAiView() {
                 {formatCompanyType(form.companyType)}
               </Text>
               <ChevronDownIcon color={colors.textMuted} />
-            </Pressable>
+            </PressableScale>
           </View>
 
           <View style={s.missingField}>
@@ -369,38 +380,44 @@ export function TrainAiView() {
           </View>
 
           {trainError ? (
-            <View style={[s.errorBox, { backgroundColor: colors.danger + "15" }]}>
+            <Animated.View
+              entering={rowEntering}
+              exiting={rowExiting}
+              style={[s.errorBox, { backgroundColor: colors.danger + "15" }]}
+            >
               <Text style={[s.errorText, { color: colors.danger }]}>{trainError}</Text>
-            </View>
+            </Animated.View>
           ) : null}
 
-          <Pressable
+          <PressableScale
+            scaleTo={0.97}
             onPress={handleTrain}
             disabled={trainingDisabled}
             style={[
               s.retrainBtn,
-              { backgroundColor: colors.secondary, opacity: trainingDisabled ? 0.6 : 1, marginBottom: 0 },
+              { backgroundColor: colors.primary, opacity: trainingDisabled ? 0.6 : 1, marginBottom: 0 },
             ]}
           >
             {training ? (
-              <ActivityIndicator color={colors.secondaryText} />
+              <ActivityIndicator color={colors.primaryText} />
             ) : (
-              <Text style={[s.retrainText, { color: colors.secondaryText }]}>Start training</Text>
+              <Text style={[s.retrainText, { color: colors.primaryText }]}>Start training</Text>
             )}
-          </Pressable>
-        </View>
+          </PressableScale>
+        </Animated.View>
       ) : (
         <>
-          <View style={[s.scoreBadge, { backgroundColor: tone.bg }]}>
+          <Animated.View entering={sectionEntering(1)} style={[s.scoreBadge, { backgroundColor: tone.bg }]}>
             <Text style={[s.scoreText, { color: tone.text }]}>
               {(status?.quality_score ?? 0).toFixed(1)} / 100 · {tone.label}
             </Text>
-          </View>
+          </Animated.View>
 
           <View style={s.statsGrid}>
-            {stats.map((stat) => (
-              <View
+            {stats.map((stat, i) => (
+              <Animated.View
                 key={stat.title}
+                entering={itemEntering(i + 1)}
                 style={[
                   s.statCard,
                   {
@@ -421,11 +438,12 @@ export function TrainAiView() {
                 <Text style={[s.statSubtitle, { color: colors.textMuted }]}>
                   {stat.subtitle}
                 </Text>
-              </View>
+              </Animated.View>
             ))}
           </View>
 
-          <View
+          <Animated.View
+            entering={sectionEntering(3)}
             style={[
               s.card,
               {
@@ -475,9 +493,10 @@ export function TrainAiView() {
                 ))}
               </View>
             )}
-          </View>
+          </Animated.View>
 
-          <View
+          <Animated.View
+            entering={sectionEntering(4)}
             style={[
               s.card,
               {
@@ -508,12 +527,15 @@ export function TrainAiView() {
               colors={colors}
               last
             />
-          </View>
+          </Animated.View>
         </>
       )}
 
       {missingInfo.length > 0 && (
-        <View
+        <Animated.View
+          entering={sectionEntering(5)}
+          exiting={rowExiting}
+          layout={listLayout}
           style={[
             s.card,
             { backgroundColor: "#FFFBEB", borderColor: "#FDE68A" },
@@ -552,7 +574,8 @@ export function TrainAiView() {
               />
             </View>
           ))}
-          <Pressable
+          <PressableScale
+            scaleTo={0.97}
             onPress={handleConfirmMissing}
             disabled={savingMissing || filledItems.length === 0}
             style={[
@@ -569,28 +592,29 @@ export function TrainAiView() {
                 Confirm and save {filledItems.length}/{missingInfo.length}
               </Text>
             )}
-          </Pressable>
-        </View>
+          </PressableScale>
+        </Animated.View>
       )}
 
       {isTrained && (
         <>
-          <Pressable
+          <PressableScale
+            scaleTo={0.97}
             onPress={handleTrain}
             disabled={training || (updatesLeft !== null && updatesLeft <= 0)}
             style={[
               s.retrainBtn,
               {
-                backgroundColor: colors.secondary,
+                backgroundColor: colors.primary,
                 opacity: training || (updatesLeft !== null && updatesLeft <= 0) ? 0.6 : 1,
               },
             ]}
           >
-            <RefreshIcon color={colors.secondaryText} />
-            <Text style={[s.retrainText, { color: colors.secondaryText }]}>
+            <RefreshIcon color={colors.primaryText} />
+            <Text style={[s.retrainText, { color: colors.primaryText }]}>
               {training ? "Retraining…" : "Retrain Knowledge Base"}
             </Text>
-          </Pressable>
+          </PressableScale>
           {updatesLeft !== null && updatesLeft <= 0 && (
             <Text style={[s.limitText, { color: colors.danger }]}>
               Training limit reached. Upgrade your plan to continue retraining.
@@ -599,43 +623,37 @@ export function TrainAiView() {
         </>
       )}
 
-      <Modal
-        visible={typeMenuOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setTypeMenuOpen(false)}
-      >
-        <Pressable style={s.menuOverlay} onPress={() => setTypeMenuOpen(false)}>
-          <View style={[s.menuSheet, { backgroundColor: colors.surfaceElevated }]}>
-            <Text style={[s.menuTitle, { color: colors.textMuted }]}>
-              Company type
-            </Text>
-            {COMPANY_TYPE_OPTIONS.map((opt) => {
-              const selected = opt.value === form.companyType;
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => {
-                    setForm((prev) => ({ ...prev, companyType: opt.value }));
-                    setTypeMenuOpen(false);
-                  }}
-                  style={[s.menuOption, selected && { backgroundColor: colors.surface }]}
+      <AnimatedModal visible={typeMenuOpen} onClose={() => setTypeMenuOpen(false)}>
+        <View style={[s.menuSheet, { backgroundColor: colors.surfaceElevated }]}>
+          <Text style={[s.menuTitle, { color: colors.textMuted }]}>
+            Company type
+          </Text>
+          {COMPANY_TYPE_OPTIONS.map((opt) => {
+            const selected = opt.value === form.companyType;
+            return (
+              <PressableScale
+                key={opt.value}
+                scaleTo={0.98}
+                onPress={() => {
+                  setForm((prev) => ({ ...prev, companyType: opt.value }));
+                  setTypeMenuOpen(false);
+                }}
+                style={[s.menuOption, selected && { backgroundColor: colors.surface }]}
+              >
+                <Text
+                  style={[
+                    s.menuOptionText,
+                    { color: selected ? colors.text : colors.textMuted },
+                  ]}
                 >
-                  <Text
-                    style={[
-                      s.menuOptionText,
-                      { color: selected ? colors.text : colors.textMuted },
-                    ]}
-                  >
-                    {opt.label}
-                  </Text>
-                  {selected && <CheckIcon color={colors.primary} />}
-                </Pressable>
-              );
-            })}
-          </View>
-        </Pressable>
-      </Modal>
+                  {opt.label}
+                </Text>
+                {selected && <CheckIcon color={colors.primary} />}
+              </PressableScale>
+            );
+          })}
+        </View>
+      </AnimatedModal>
     </ScrollView>
   );
 }
@@ -821,13 +839,6 @@ const s = StyleSheet.create({
   retrainText: { fontSize: 14, fontWeight: "800" },
   limitText: { fontSize: 12, textAlign: "center", marginBottom: 8 },
 
-  menuOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
   menuSheet: {
     width: "100%",
     maxWidth: 320,

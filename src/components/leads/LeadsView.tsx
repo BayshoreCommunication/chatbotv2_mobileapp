@@ -5,8 +5,9 @@ import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
-  FlatList,
+  Modal,
   Pressable,
+  ScrollView,
   RefreshControl,
   StyleSheet,
   Text,
@@ -14,6 +15,10 @@ import {
 } from "react-native";
 import { LeadDetailsView } from "./LeadDetailsView";
 import { SkeletonBlock } from "@/components/Skeleton";
+import Animated, { FadeIn } from "react-native-reanimated";
+import { itemEntering, listLayout, PressableScale, rowExiting } from "@/components/motion";
+import { LeadNotificationsView } from "@/components/userSettings/LeadNotificationsView";
+import { XIcon } from "@/components/userSettings/icons";
 import {
   EnvelopeIcon,
   FileIcon,
@@ -46,6 +51,8 @@ export function LeadsView() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  // "Lead Emails" — who gets an email for every new lead (same as User Settings).
+  const [leadEmailsOpen, setLeadEmailsOpen] = useState(false);
 
   // Opened via a tapped push notification (?leadId=...) — jump straight to
   // that lead once the list has loaded.
@@ -209,8 +216,10 @@ export function LeadsView() {
   }
 
   return (
-    <FlatList
+    <Animated.FlatList
       data={leads}
+      entering={FadeIn.duration(220)}
+      itemLayoutAnimation={listLayout}
       keyExtractor={(item) => item.id}
       contentContainerStyle={s.scroll}
       showsVerticalScrollIndicator={false}
@@ -230,20 +239,50 @@ export function LeadsView() {
                 Visitor contacts captured by your chatbot
               </Text>
             </View>
-            <Pressable
-              onPress={handleRefresh}
+            <PressableScale
+              onPress={() => setLeadEmailsOpen(true)}
+              scaleTo={0.88}
               style={[s.iconBtn, { backgroundColor: colors.surface }]}
               hitSlop={8}
+              accessibilityLabel="Lead emails"
+            >
+              <EnvelopeIcon color={colors.textMuted} />
+            </PressableScale>
+            <PressableScale
+              onPress={handleRefresh}
+              scaleTo={0.88}
+              style={[s.iconBtn, { backgroundColor: colors.surface }]}
+              hitSlop={8}
+              accessibilityLabel="Refresh leads"
             >
               <RefreshIcon color={colors.textMuted} />
-            </Pressable>
+            </PressableScale>
+            <Modal
+              visible={leadEmailsOpen}
+              animationType="slide"
+              presentationStyle="pageSheet"
+              onRequestClose={() => setLeadEmailsOpen(false)}
+            >
+              <View style={[s.sheet, { backgroundColor: colors.background }]}>
+                <View style={s.sheetHeader}>
+                  <Text style={[s.headerTitle, { color: colors.text }]}>Lead Emails</Text>
+                  <Pressable onPress={() => setLeadEmailsOpen(false)} hitSlop={10} accessibilityLabel="Close">
+                    <XIcon color={colors.textMuted} size={22} />
+                  </Pressable>
+                </View>
+                <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 40 }}>
+                  <LeadNotificationsView />
+                </ScrollView>
+              </View>
+            </Modal>
          
           </View>
 
           <View style={s.statsGrid}>
-            {stats.map((stat) => (
-              <View
+            {stats.map((stat, i) => (
+              <Animated.View
                 key={stat.title}
+                entering={itemEntering(i)}
                 style={[
                   s.statCard,
                   {
@@ -264,7 +303,7 @@ export function LeadsView() {
                 <Text style={[s.statSubtitle, { color: colors.textMuted }]}>
                   {stat.subtitle}
                 </Text>
-              </View>
+              </Animated.View>
             ))}
           </View>
 
@@ -273,9 +312,11 @@ export function LeadsView() {
           </Text>
         </>
       }
-      renderItem={({ item }) => (
-        <Pressable
+      renderItem={({ item, index }) => (
+        <Animated.View entering={itemEntering(index + 4)} exiting={rowExiting}>
+        <PressableScale
           onPress={() => setSelectedLeadId(item.id)}
+          scaleTo={0.98}
           style={[
             s.leadCard,
             {
@@ -327,14 +368,17 @@ export function LeadsView() {
               </Text>
             </View>
           </View>
-          <Pressable
+          <PressableScale
             onPress={() => handleDelete(item.id)}
+            scaleTo={0.85}
             style={s.deleteBtn}
             hitSlop={8}
+            accessibilityLabel="Delete lead"
           >
             <TrashIcon color={colors.danger} />
-          </Pressable>
-        </Pressable>
+          </PressableScale>
+        </PressableScale>
+        </Animated.View>
       )}
       ListEmptyComponent={
         <View style={s.empty}>
@@ -365,6 +409,13 @@ const s = StyleSheet.create({
   },
   headerTitle: { fontSize: 20, fontWeight: "800" },
   headerSubtitle: { fontSize: 12, marginTop: 2 },
+  sheet: { flex: 1, paddingHorizontal: 20, paddingTop: 20 },
+  sheetHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 16,
+  },
   iconBtn: {
     width: 36,
     height: 36,

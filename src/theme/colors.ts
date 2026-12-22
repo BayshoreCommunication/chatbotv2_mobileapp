@@ -39,16 +39,14 @@ export const palette = {
 } as const;
 
 // ── Token type ──────────────────────────────────────────────────────────────
-// primary   = Teal          #00E0DA  ← MAIN brand colour (fills, accents)
-// secondary = Thunder Black / White neutral accent
+// primary   = Thunder Black / White  ← MAIN brand colour (fills, accents, focus)
+// secondary = Teal supporting accent
 // teal      = supporting teal tint
 //
-// `primary` is a bright, light accent — great as a fill or against Thunder
-// Black, but too light for body text/icons directly on a white page. Use
-// `primaryDark` for that (it flips per theme: deep teal on light backgrounds,
-// bright teal on dark ones) and `primaryText` for content drawn on top of a
-// `primary`-filled surface (always Thunder Black — the fill is equally bright
-// in both themes).
+// `primary` flips per theme (Thunder Black on light backgrounds, white on
+// dark ones) so it always reads clearly against the page background.
+// `primaryText` is the content colour drawn on top of a `primary`-filled
+// surface (white on a black fill, Thunder Black on a white fill).
 export type ThemeColors = {
   background: string;
   surface: string;
@@ -56,12 +54,12 @@ export type ThemeColors = {
   border: string;
   text: string;
   textMuted: string;
-  // Primary — Teal #00E0DA
+  // Primary — Thunder Black/white
   primary: string;
   primaryLight: string;
   primaryDark: string;
   primaryText: string;
-  // Secondary — Thunder Black/white accent
+  // Secondary — Teal #00E0DA accent
   secondary: string;
   secondaryLight: string;
   secondaryDark: string;
@@ -84,17 +82,17 @@ export const lightColors: ThemeColors = {
   text:            palette.thunderBlack,
   textMuted:       palette.zinc500,
 
-  // 🩵 Primary = Teal
-  primary:      palette.teal500,    // #00E0DA — fills, badges, progress
-  primaryLight: palette.teal50,     // #E0FFFE — tinted washes
-  primaryDark:  palette.teal700,    // #006F6B — readable text/icons/borders on white
-  primaryText:  palette.thunderBlack, // content drawn on top of a primary fill
+  // ⚫ Primary = Thunder Black/neutral
+  primary:      palette.thunderBlack, // fills, badges, focus, progress
+  primaryLight: palette.zinc100,
+  primaryDark:  palette.black,        // readable text/icons/borders on white
+  primaryText:  palette.white,        // content drawn on top of a primary fill
 
-  // ⚫ Secondary = Thunder Black/neutral
-  secondary:      palette.thunderBlack,
-  secondaryLight: palette.zinc100,
-  secondaryDark:  palette.black,
-  secondaryText:  palette.white,
+  // 🩵 Secondary = Teal
+  secondary:      palette.teal500,    // #00E0DA
+  secondaryLight: palette.teal50,     // #E0FFFE — tinted washes
+  secondaryDark:  palette.teal700,    // #006F6B — readable text/icons/borders on white
+  secondaryText:  palette.thunderBlack,
 
   // 🩵 Teal = supporting tint
   teal:      palette.teal400,
@@ -114,16 +112,16 @@ export const darkColors: ThemeColors = {
   text:            palette.white,
   textMuted:       "#A8A8A8",
 
-  // 🩵 Primary = Teal (same bright brand value — reads great on Thunder Black)
-  primary:      palette.teal500,    // #00E0DA
-  primaryLight: "#0F3E3C",
-  primaryDark:  palette.teal300,    // lighter teal for text/icons on Thunder Black
+  // ⚪ Primary = White/neutral (reads clearly on Thunder Black)
+  primary:      palette.white,
+  primaryLight: "#3A3A3A",
+  primaryDark:  palette.white,
   primaryText:  palette.thunderBlack, // content drawn on top of a primary fill
 
-  // ⚪ Secondary = White/neutral
-  secondary:      palette.white,
-  secondaryLight: "#3A3A3A",
-  secondaryDark:  palette.white,
+  // 🩵 Secondary = Teal (same bright brand value — reads great on Thunder Black)
+  secondary:      palette.teal500,    // #00E0DA
+  secondaryLight: "#0F3E3C",
+  secondaryDark:  palette.teal300,    // lighter teal for text/icons on Thunder Black
   secondaryText:  palette.thunderBlack,
 
   // 🩵 Teal = supporting tint

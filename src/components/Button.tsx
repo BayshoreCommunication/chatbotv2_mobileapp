@@ -39,14 +39,14 @@ function ButtonComponent({
   const paddingsX: Record<Size, number> = { sm: 12, md: 16, lg: 20 };
 
   const bg: Record<Variant, string> = {
-    primary: theme.colors.secondary, // Thunder Black in light mode, white in dark mode
+    primary: theme.colors.primary, // Thunder Black in light mode, white in dark mode
     secondary: theme.colors.surface,
     ghost: "transparent",
     danger: theme.colors.danger,
   };
 
   const fg: Record<Variant, "secondaryText" | "text" | "primary" | "primaryText"> = {
-    primary: "secondaryText",
+    primary: "primaryText",
     secondary: "text",
     ghost: "primary",
     danger: "primaryText",
@@ -76,7 +76,7 @@ function ButtonComponent({
       ]}
       android_ripple={
         variant === "primary"
-          ? { color: theme.colors.secondaryText + "26", borderless: false }
+          ? { color: theme.colors.primaryText + "26", borderless: false }
           : { color: theme.colors.border, borderless: false }
       }
     >
@@ -84,7 +84,7 @@ function ButtonComponent({
         <ActivityIndicator
           color={
             variant === "primary"
-              ? theme.colors.secondaryText
+              ? theme.colors.primaryText
               : variant === "danger"
                 ? theme.colors.primaryText
                 : theme.colors.primary

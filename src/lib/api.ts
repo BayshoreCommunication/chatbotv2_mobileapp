@@ -52,10 +52,14 @@ export async function api<T>(
     const json = text ? (JSON.parse(text) as unknown) : null;
 
     if (!res.ok) {
+      // FastAPI puts its error text in `detail` (a string, or a list of
+      // validation errors); some routes use `message`.
+      const body = json && typeof json === "object" ? (json as { detail?: unknown; message?: unknown }) : null;
       const message =
-        (json && typeof json === "object" && "message" in json
-          ? String((json as { message: unknown }).message)
-          : null) || `Request failed with ${res.status}`;
+        (typeof body?.detail === "string" ? body.detail : null) ||
+        (Array.isArray(body?.detail) ? "Please check the value you entered." : null) ||
+        (body?.message != null ? String(body.message) : null) ||
+        `Request failed with ${res.status}`;
       return { ok: false, status: res.status, message };
     }
 

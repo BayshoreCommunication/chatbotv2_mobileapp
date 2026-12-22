@@ -143,8 +143,8 @@ export default function LoginScreen() {
   const blue = colors.primary; // brand fill — badges, progress
   const blueDark = colors.primaryDark; // readable accent — text/icons/borders on the page
   const onPrimary = colors.primaryText; // content drawn on top of a `blue` fill
-  const buttonBg = colors.secondary; // Thunder Black in light mode, white in dark mode — matches web buttons
-  const buttonFg = colors.secondaryText; // content drawn on top of `buttonBg`
+  const buttonBg = colors.primary; // Thunder Black in light mode, white in dark mode — matches web buttons
+  const buttonFg = colors.primaryText; // content drawn on top of `buttonBg`
 
   const [step, setStep] = useState<"email" | "otp">("email");
   const [email, setEmail] = useState("");
@@ -202,12 +202,16 @@ export default function LoginScreen() {
     }
     setError("");
     setSending(true);
+    console.log("[login] requesting OTP for", email.trim());
     const result = await requestLoginOtp(email.trim());
+    console.log("[login] requestLoginOtp result:", result);
     setSending(false);
     if (!result.ok) {
+      console.log("[login] OTP send failed:", result.message);
       setError(result.message);
       return;
     }
+    console.log("[login] OTP sent successfully");
     setOtp("");
     setStep("otp");
     startCountdown();
@@ -217,12 +221,16 @@ export default function LoginScreen() {
     if (resending || timer > 0) return;
     setError("");
     setResending(true);
+    console.log("[login] resending OTP for", email.trim());
     const result = await requestLoginOtp(email.trim());
+    console.log("[login] resend OTP result:", result);
     setResending(false);
     if (!result.ok) {
+      console.log("[login] OTP resend failed:", result.message);
       setError(result.message);
       return;
     }
+    console.log("[login] OTP resent successfully");
     setOtp("");
     startCountdown();
   };
@@ -231,12 +239,16 @@ export default function LoginScreen() {
     if (verifying || code.length !== 6) return;
     setError("");
     setVerifying(true);
+    console.log("[login] verifying OTP", code, "for", email.trim());
     const result = await verifyLoginOtp(email.trim(), code);
+    console.log("[login] verifyLoginOtp result:", result);
     setVerifying(false);
     if (!result.ok) {
+      console.log("[login] OTP verify failed:", result.message);
       setError(result.message);
       return;
     }
+    console.log("[login] OTP verified, navigating to tabs");
     router.replace("/(tabs)");
   };
 

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,8 @@ import {
 } from "react-native";
 import { useTheme } from "@/theme";
 import { SkeletonBlock } from "@/components/Skeleton";
+import Reanimated from "react-native-reanimated";
+import { itemEntering, listLayout, PressableScale, rowExiting } from "@/components/motion";
 import { RefreshIcon, SearchIcon } from "./icons";
 import { ChatSession } from "./types";
 
@@ -95,16 +96,18 @@ export function ChatSessionList({
               Conversations between your chatbot and visitors
             </Text>
           </View>
-          <Pressable
+          <PressableScale
             onPress={handleRefresh}
             disabled={!onRefresh || refreshing}
+            scaleTo={0.88}
             style={[s.iconBtn, { backgroundColor: colors.surface }]}
             hitSlop={8}
+            accessibilityLabel="Refresh conversations"
           >
             <Animated.View style={{ transform: [{ rotate: spinDeg }] }}>
               <RefreshIcon color={colors.textMuted} />
             </Animated.View>
-          </Pressable>
+          </PressableScale>
         </View>
 
         <View style={[s.searchWrap, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -120,11 +123,11 @@ export function ChatSessionList({
 
         <View style={s.sortRow}>
           <Text style={[s.sortLabel, { color: colors.textMuted }]}>Sort by</Text>
-          <Pressable onPress={() => setSortBy((prev) => (prev === "newest" ? "oldest" : "newest"))}>
+          <PressableScale scaleTo={0.92} hitSlop={8} onPress={() => setSortBy((prev) => (prev === "newest" ? "oldest" : "newest"))}>
             <Text style={[s.sortValue, { color: colors.text }]}>
               {sortBy === "newest" ? "Newest" : "Oldest"}
             </Text>
-          </Pressable>
+          </PressableScale>
         </View>
       </View>
 
@@ -149,14 +152,20 @@ export function ChatSessionList({
           ))
         ) : (
           <>
-            {filtered.map((session) => {
+            {filtered.map((session, i) => {
               const title = getTitle(session);
               const lastMessage = session.messages.at(-1)?.content ?? "";
               const selected = session.session_id === selectedSessionId;
               return (
-                <Pressable
+                <Reanimated.View
                   key={session.session_id}
+                  entering={itemEntering(i)}
+                  exiting={rowExiting}
+                  layout={listLayout}
+                >
+                <PressableScale
                   onPress={() => onSelect(session.session_id)}
+                  scaleTo={0.98}
                   style={[
                     s.row,
                     { borderBottomColor: colors.border },
@@ -177,17 +186,18 @@ export function ChatSessionList({
                       <Text style={[s.rowTime, { color: colors.textMuted }]}>{timeAgo(session.updated_at)}</Text>
                     </View>
                   </View>
-                </Pressable>
+                </PressableScale>
+                </Reanimated.View>
               );
             })}
 
             {filtered.length === 0 && (
-              <View style={s.empty}>
+              <Reanimated.View entering={itemEntering(0)} style={s.empty}>
                 <SearchIcon color={colors.textMuted} size={28} />
                 <Text style={[s.emptyText, { color: colors.textMuted }]}>
                   {sessions.length === 0 ? "No conversations yet" : "No results found"}
                 </Text>
-              </View>
+              </Reanimated.View>
             )}
           </>
         )}

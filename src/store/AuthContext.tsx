@@ -13,7 +13,17 @@ export type AuthUser = {
   hasPaidSubscription?: boolean;
   subscriptionType?:    string;
   isTeamMember?:        boolean;
+  /** "admin" = the owner's full access; "member" = no team management. */
+  teamRole?:            "admin" | "member" | null;
+  /** The signed-in team member's own email (team sessions only). */
+  teamMemberEmail?:     string | null;
 };
+
+/** A plain team member — not the owner and not an admin. Same rule as the
+ *  web dashboard; the backend re-checks the role on every request. */
+export function isRestrictedTeamMember(user: AuthUser | null | undefined): boolean {
+  return user?.isTeamMember === true && user?.teamRole !== "admin";
+}
 
 type ActionResult = { ok: true } | { ok: false; message: string };
 type SigninResult = { ok: true } | { ok: false; message: string };
@@ -63,15 +73,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const requestLoginOtp = async (email: string): Promise<ActionResult> => {
+    const url = `${process.env.EXPO_PUBLIC_API_URL}/api/v1/auth/request-login-otp`;
     try {
-      const res = await fetch(
-        `${process.env.EXPO_PUBLIC_API_URL}/api/v1/auth/request-login-otp`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email }),
-        },
-      );
+      console.log("[auth] POST", url);
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      console.log("[auth] request-login-otp status:", res.status);
 
       const data = await res.json();
 
@@ -82,21 +92,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
       }
       return { ok: true };
-    } catch {
+    } catch (err) {
+      console.log("[auth] request-login-otp network error:", url, err);
       return { ok: false, message: "Network error. Check your connection and try again." };
     }
   };
 
   const verifyLoginOtp = async (email: string, otpCode: string): Promise<SigninResult> => {
+    const url = `${process.env.EXPO_PUBLIC_API_URL}/api/v1/auth/verify-login-otp`;
     try {
-      const res = await fetch(
-        `${process.env.EXPO_PUBLIC_API_URL}/api/v1/auth/verify-login-otp`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, otp_code: otpCode }),
-        },
-      );
+      console.log("[auth] POST", url);
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, otp_code: otpCode }),
+      });
+      console.log("[auth] verify-login-otp status:", res.status);
 
       const data = await res.json();
 
@@ -121,6 +132,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         hasPaidSubscription: data.has_paid_subscription ?? false,
         subscriptionType:    data.subscription_type ?? "free",
         isTeamMember:        data.is_team_member ?? false,
+        teamRole:            data.team_role ?? null,
+        teamMemberEmail:     data.team_member_email ?? null,
       };
 
       await Promise.all([

@@ -4,7 +4,6 @@ import { Animated, Image, StyleSheet, Text, View } from "react-native";
 import { useTheme } from "@/theme";
 
 // ── Brand tokens ─────────────────────────────────────────────────────────────
-const PRIMARY = "#00E0DA"; // Go Converto teal — accents, glow, progress
 const THUNDER_BLACK = "#2D2D2D"; // dark-mode background
 const WHITE = "#FFFFFF"; // light-mode background
 
@@ -21,7 +20,8 @@ interface Props {
 }
 
 export function AppSplashScreen({ onFinish }: Props) {
-  const { isDark } = useTheme();
+  const { isDark, colors } = useTheme();
+  const PRIMARY = colors.primary;
 
   const BG = isDark ? THUNDER_BLACK : WHITE;
   const TEXT = isDark ? WHITE : THUNDER_BLACK;
@@ -232,7 +232,7 @@ export function AppSplashScreen({ onFinish }: Props) {
         ]}
       >
         <Text style={[s.footerFrom, { color: TEXT_MUTED }]}>from</Text>
-        <Text style={[s.footerName, { color: TEXT }]}>Bayshore Communication</Text>
+        <Text style={[s.footerName, { color: TEXT }]}>GoConverto</Text>
       </Animated.View>
     </Animated.View>
   );

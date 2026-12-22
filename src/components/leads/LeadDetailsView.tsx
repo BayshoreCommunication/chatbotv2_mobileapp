@@ -3,8 +3,6 @@ import { ReactNode, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
-  Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,6 +19,8 @@ import {
   RefreshIcon,
 } from "./icons";
 import { Lead } from "./types";
+import Animated, { FadeInRight } from "react-native-reanimated";
+import { AnimatedModal, PressableScale, sectionEntering } from "@/components/motion";
 
 const CONTACTED_OPTIONS: { value: boolean; label: string }[] = [
   { value: false, label: "Not contacted" },
@@ -96,21 +96,22 @@ export function LeadDetailsView({
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <Animated.View entering={FadeInRight.duration(260)} style={{ flex: 1 }}>
       {/* Header */}
       <View style={[s.header, { borderBottomColor: colors.border }]}>
-        <Pressable onPress={onBack} style={s.iconBtn} hitSlop={8}>
+        <PressableScale onPress={onBack} scaleTo={0.88} style={s.iconBtn} hitSlop={8} accessibilityLabel="Back">
           <ChevronLeftIcon color={colors.text} />
-        </Pressable>
+        </PressableScale>
         <Text style={[s.headerTitle, { color: colors.text }]} numberOfLines={1}>
           Lead Details
         </Text>
-        <Pressable
+        <PressableScale
+          scaleTo={0.88}
           style={[s.iconBtn, { backgroundColor: colors.surface }]}
           hitSlop={8}
         >
           <RefreshIcon color={colors.textMuted} />
-        </Pressable>
+        </PressableScale>
       </View>
 
       <ScrollView
@@ -118,7 +119,7 @@ export function LeadDetailsView({
         showsVerticalScrollIndicator={false}
       >
         {/* Profile */}
-        <View style={s.profile}>
+        <Animated.View entering={sectionEntering(0)} style={s.profile}>
           <View style={[s.avatar, { backgroundColor: colors.primaryLight }]}>
             <Text style={[s.avatarText, { color: colors.primary }]}>
               {getInitials(lead.name)}
@@ -128,11 +129,12 @@ export function LeadDetailsView({
           <Text style={[s.sessionId, { color: colors.textMuted }]}>
             {lead.session_id}
           </Text>
-        </View>
+        </Animated.View>
 
         {/* Contact actions */}
-        <View style={s.actionsRow}>
-          <Pressable
+        <Animated.View entering={sectionEntering(1)} style={s.actionsRow}>
+          <PressableScale
+            scaleTo={0.96}
             onPress={handleCall}
             disabled={!lead.phone}
             style={[
@@ -146,8 +148,9 @@ export function LeadDetailsView({
           >
             <PhoneIcon color={colors.primary} />
             <Text style={[s.actionText, { color: colors.text }]}>Call</Text>
-          </Pressable>
-          <Pressable
+          </PressableScale>
+          <PressableScale
+            scaleTo={0.96}
             onPress={handleEmail}
             disabled={!lead.email}
             style={[
@@ -161,11 +164,12 @@ export function LeadDetailsView({
           >
             <EnvelopeIcon color={colors.primary} />
             <Text style={[s.actionText, { color: colors.text }]}>Email</Text>
-          </Pressable>
-        </View>
+          </PressableScale>
+        </Animated.View>
 
         {/* Contact info card */}
-        <View
+        <Animated.View
+          entering={sectionEntering(2)}
           style={[
             s.card,
             {
@@ -196,10 +200,11 @@ export function LeadDetailsView({
             colors={colors}
             last
           />
-        </View>
+        </Animated.View>
 
         {/* Status card — contacted toggle + appointment */}
-        <View
+        <Animated.View
+          entering={sectionEntering(3)}
           style={[
             s.card,
             {
@@ -214,7 +219,8 @@ export function LeadDetailsView({
             <Text style={[s.detailLabel, { color: colors.textMuted }]}>
               Contacted
             </Text>
-            <Pressable
+            <PressableScale
+              scaleTo={0.96}
               onPress={() => setContactedMenuOpen(true)}
               disabled={togglingContacted}
               style={[
@@ -240,48 +246,42 @@ export function LeadDetailsView({
                   <ChevronDownIcon color={lead.is_contacted ? colors.success : colors.textMuted} />
                 </>
               )}
-            </Pressable>
+            </PressableScale>
           </View>
 
-          <Modal
-            visible={contactedMenuOpen}
-            transparent
-            animationType="fade"
-            onRequestClose={() => setContactedMenuOpen(false)}
-          >
-            <Pressable style={s.menuOverlay} onPress={() => setContactedMenuOpen(false)}>
-              <View
-                style={[s.menuSheet, { backgroundColor: colors.surfaceElevated }]}
-              >
-                <Text style={[s.menuTitle, { color: colors.textMuted }]}>
-                  Contacted status
-                </Text>
-                {CONTACTED_OPTIONS.map((opt) => {
-                  const selected = opt.value === lead.is_contacted;
-                  return (
-                    <Pressable
-                      key={String(opt.value)}
-                      onPress={() => handleToggleContacted(opt.value)}
+          <AnimatedModal visible={contactedMenuOpen} onClose={() => setContactedMenuOpen(false)}>
+            <View
+              style={[s.menuSheet, { backgroundColor: colors.surfaceElevated }]}
+            >
+              <Text style={[s.menuTitle, { color: colors.textMuted }]}>
+                Contacted status
+              </Text>
+              {CONTACTED_OPTIONS.map((opt) => {
+                const selected = opt.value === lead.is_contacted;
+                return (
+                  <PressableScale
+                    key={String(opt.value)}
+                    scaleTo={0.98}
+                    onPress={() => handleToggleContacted(opt.value)}
+                    style={[
+                      s.menuOption,
+                      selected && { backgroundColor: colors.surface },
+                    ]}
+                  >
+                    <Text
                       style={[
-                        s.menuOption,
-                        selected && { backgroundColor: colors.surface },
+                        s.menuOptionText,
+                        { color: selected ? colors.text : colors.textMuted },
                       ]}
                     >
-                      <Text
-                        style={[
-                          s.menuOptionText,
-                          { color: selected ? colors.text : colors.textMuted },
-                        ]}
-                      >
-                        {opt.label}
-                      </Text>
-                      {selected && <CheckIcon color={colors.primary} />}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </Pressable>
-          </Modal>
+                      {opt.label}
+                    </Text>
+                    {selected && <CheckIcon color={colors.primary} />}
+                  </PressableScale>
+                );
+              })}
+            </View>
+          </AnimatedModal>
 
           <View style={s.statusRowLast}>
             <View style={s.detailIcon}>
@@ -313,10 +313,11 @@ export function LeadDetailsView({
               </Text>
             )}
           </View>
-        </View>
+        </Animated.View>
 
         {/* Message card */}
-        <View
+        <Animated.View
+          entering={sectionEntering(4)}
           style={[
             s.card,
             {
@@ -329,9 +330,9 @@ export function LeadDetailsView({
           <Text style={[s.messageText, { color: colors.text }]}>
             {lead.message || "No message was left by this visitor."}
           </Text>
-        </View>
+        </Animated.View>
       </ScrollView>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -455,13 +456,6 @@ const s = StyleSheet.create({
   apptBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   apptBadgeText: { fontSize: 12, fontWeight: "700" },
 
-  menuOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
   menuSheet: {
     width: "100%",
     maxWidth: 320,

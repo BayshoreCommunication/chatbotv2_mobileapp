@@ -1,12 +1,13 @@
 {
   "expo": {
-    "name": "BayAI",
+    "name": "Go Converto",
     "slug": "bayai-mobile",
     "version": "1.0.0",
     "scheme": "bayai",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "icon": "./assets/logo/icon.png",
     "splash": {
       "backgroundColor": "#ffffff"
     },
@@ -19,6 +20,7 @@
     },
     "android": {
       "adaptiveIcon": {
+        "foregroundImage": "./assets/logo/adaptive-icon.png",
         "backgroundColor": "#1447E6"
       },
       "package": "com.bayai.mobile",
@@ -59,6 +61,9 @@
     "extra": {
       "router": {
         "origin": false
+      },
+      "eas": {
+        "projectId": "5ecc35ce-8669-4e40-9c32-59197398e13d"
       }
     }
   }

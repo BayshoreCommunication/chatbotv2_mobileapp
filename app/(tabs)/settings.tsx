@@ -1,10 +1,12 @@
 import { Text } from "@/components";
+import { PressableScale, sectionEntering } from "@/components/motion";
 import { AccountDetailsView } from "@/components/userSettings/AccountDetailsView";
 import { config } from "@/constants/config";
 import { useAuth } from "@/store/AuthContext";
 import { useTheme } from "@/theme";
 import { useRouter } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function SettingsScreen() {
@@ -20,25 +22,27 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={[s.safe, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-        <View style={s.headerRow}>
+        <Animated.View entering={FadeIn.duration(250)} style={s.headerRow}>
           <View style={{ flex: 1 }}>
             <Text style={[s.headerTitle, { color: colors.text }]}>Settings</Text>
             <Text style={[s.headerSubtitle, { color: colors.textMuted }]}>
               Manage your preferences
             </Text>
           </View>
-        </View>
+        </Animated.View>
 
         {/* Appearance */}
-        <View style={[s.card, { backgroundColor: colors.surface }]}>
+        <Animated.View entering={sectionEntering(0)} style={[s.card, { backgroundColor: colors.surface }]}>
           <Text variant="h3" style={{ marginBottom: 14 }}>
             🎨 Appearance
           </Text>
           <View style={s.row}>
             {(["light", "dark", "system"] as const).map((m) => (
-              <Pressable
+              <PressableScale
                 key={m}
                 onPress={() => setMode(m)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: mode === m }}
                 style={[
                   s.modeBtn,
                   {
@@ -62,20 +66,23 @@ export default function SettingsScreen() {
                 >
                   {m}
                 </Text>
-              </Pressable>
+              </PressableScale>
             ))}
           </View>
-        </View>
+        </Animated.View>
 
         {/* Account */}
-        <Text variant="h3" style={{ marginBottom: 14 }}>
-          👤 Account
-        </Text>
+        <Animated.View entering={sectionEntering(1)}>
+          <Text variant="h3" style={{ marginBottom: 14 }}>
+            👤 Account
+          </Text>
+        </Animated.View>
         <AccountDetailsView />
 
         {/* Sign out */}
-        <Pressable
+        <PressableScale
           onPress={handleLogout}
+          scaleTo={0.97}
           style={[
             s.card,
             s.logoutBtn,
@@ -92,7 +99,7 @@ export default function SettingsScreen() {
           >
             Sign Out
           </Text>
-        </Pressable>
+        </PressableScale>
 
         {/* About */}
         <Text

@@ -3,15 +3,25 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
-  Modal,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { useTheme } from "@/theme";
-import { useAuth } from "@/store/AuthContext";
+import {
+  AnimatedModal,
+  listLayout,
+  PressableScale,
+  rowEntering,
+  rowExiting,
+  sectionEntering,
+  swapEntering,
+  swapExiting,
+} from "@/components/motion";
+import { isRestrictedTeamMember, useAuth } from "@/store/AuthContext";
 import { COMPANY_TYPE_OPTIONS } from "@/constants/companyTypes";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { getUserProfile, updateUserProfile } from "@/lib/userProfile";
@@ -30,6 +40,7 @@ import {
   ShieldIcon,
   XIcon,
 } from "./icons";
+import { LeadNotificationsView } from "./LeadNotificationsView";
 import { TeamAccessView } from "./TeamAccessView";
 import { ProfileForm, UserProfile } from "./types";
 
@@ -257,10 +268,14 @@ export function AccountDetailsView() {
   }
 
   return (
-    <View>
+    <Animated.View entering={swapEntering}>
       <View style={s.statsGrid}>
-        {stats.map((stat) => (
-          <View key={stat.title} style={[s.statCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+        {stats.map((stat, i) => (
+          <Animated.View
+            key={stat.title}
+            entering={sectionEntering(i)}
+            style={[s.statCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+          >
             <View style={[s.statIconWrap, { backgroundColor: stat.tint }]}>
               <stat.Icon color={stat.iconColor} />
             </View>
@@ -269,11 +284,15 @@ export function AccountDetailsView() {
             </Text>
             <Text style={[s.statTitle, { color: colors.text }]}>{stat.title}</Text>
             <Text style={[s.statSubtitle, { color: colors.textMuted }]}>{stat.subtitle}</Text>
-          </View>
+          </Animated.View>
         ))}
       </View>
 
-      <View style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+      <Animated.View
+        layout={listLayout}
+        entering={sectionEntering(4)}
+        style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+      >
         <View style={s.cardHeader}>
           <View style={s.cardHeaderTitle}>
             <BuildingIcon color={colors.textMuted} />
@@ -281,8 +300,9 @@ export function AccountDetailsView() {
           </View>
           <View style={s.cardHeaderActions}>
             {!editing ? (
-              <>
-                <Pressable
+              <Animated.View key="view" entering={swapEntering} exiting={swapExiting} style={s.cardHeaderActions}>
+                <PressableScale
+                  scaleTo={0.86}
                   onPress={handleRefresh}
                   disabled={refreshing}
                   style={[s.iconBtn, { backgroundColor: colors.surface, opacity: refreshing ? 0.5 : 1 }]}
@@ -293,28 +313,32 @@ export function AccountDetailsView() {
                   ) : (
                     <RefreshIcon color={colors.text} size={16} />
                   )}
-                </Pressable>
-                <Pressable onPress={handleEdit} style={[s.iconBtn, { backgroundColor: colors.surface }]} hitSlop={8}>
+                </PressableScale>
+                <PressableScale scaleTo={0.86} onPress={handleEdit} style={[s.iconBtn, { backgroundColor: colors.surface }]} hitSlop={8}>
                   <PencilIcon color={colors.text} size={16} />
-                </Pressable>
-              </>
+                </PressableScale>
+              </Animated.View>
             ) : (
-              <>
-                <Pressable onPress={handleCancel} disabled={saving} style={[s.iconBtn, { backgroundColor: colors.surface }]} hitSlop={8}>
+              <Animated.View key="edit" entering={swapEntering} exiting={swapExiting} style={s.cardHeaderActions}>
+                <PressableScale scaleTo={0.86} onPress={handleCancel} disabled={saving} style={[s.iconBtn, { backgroundColor: colors.surface }]} hitSlop={8}>
                   <XIcon color={colors.text} size={16} />
-                </Pressable>
-                <Pressable onPress={handleSave} disabled={saving} style={[s.iconBtn, { backgroundColor: colors.secondary }]} hitSlop={8}>
-                  {saving ? <ActivityIndicator size="small" color={colors.secondaryText} /> : <SaveIcon color={colors.secondaryText} size={16} />}
-                </Pressable>
-              </>
+                </PressableScale>
+                <PressableScale scaleTo={0.86} onPress={handleSave} disabled={saving} style={[s.iconBtn, { backgroundColor: colors.primary }]} hitSlop={8}>
+                  {saving ? <ActivityIndicator size="small" color={colors.primaryText} /> : <SaveIcon color={colors.primaryText} size={16} />}
+                </PressableScale>
+              </Animated.View>
             )}
           </View>
         </View>
 
         {saveError ? (
-          <View style={[s.errorBox, { backgroundColor: colors.danger + "15" }]}>
+          <Animated.View
+            entering={rowEntering}
+            exiting={rowExiting}
+            style={[s.errorBox, { backgroundColor: colors.danger + "15" }]}
+          >
             <Text style={[s.errorText, { color: colors.danger }]}>{saveError}</Text>
-          </View>
+          </Animated.View>
         ) : null}
 
         <FieldRow label="Company Name" colors={colors}>
@@ -393,9 +417,12 @@ export function AccountDetailsView() {
             </Text>
           </View>
         </FieldRow>
-      </View>
+      </Animated.View>
 
-      <View style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+      <Animated.View
+        entering={sectionEntering(5)}
+        style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+      >
         <Text style={[s.cardTitle, { color: colors.text, marginBottom: 12 }]}>Subscription</Text>
         <View style={s.infoGrid}>
           <View style={[s.infoBox, { backgroundColor: colors.surface }]}>
@@ -411,41 +438,40 @@ export function AccountDetailsView() {
             <Text style={[s.infoValue, { color: colors.text }]}>{formatDate(profile.subscriptionEnd)}</Text>
           </View>
         </View>
-      </View>
+      </Animated.View>
 
-      <TeamAccessView isTeamMember={user?.isTeamMember ?? false} />
+      {/* Admins get the owner's full access; only plain members can't manage the team. */}
+      <TeamAccessView
+        isTeamMember={isRestrictedTeamMember(user)}
+        currentMemberEmail={user?.isTeamMember ? (user.teamMemberEmail ?? null) : null}
+      />
+      <LeadNotificationsView />
 
-      <Modal
-        visible={typeMenuOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setTypeMenuOpen(false)}
-      >
-        <Pressable style={s.menuOverlay} onPress={() => setTypeMenuOpen(false)}>
-          <View style={[s.menuSheet, { backgroundColor: colors.surfaceElevated }]}>
-            <Text style={[s.menuTitle, { color: colors.textMuted }]}>Company type</Text>
-            {COMPANY_TYPE_OPTIONS.map((opt) => {
-              const selected = opt.value === form.companyType;
-              return (
-                <Pressable
-                  key={opt.value}
-                  onPress={() => {
-                    setForm((prev) => ({ ...prev, companyType: opt.value }));
-                    setTypeMenuOpen(false);
-                  }}
-                  style={[s.menuOption, selected && { backgroundColor: colors.surface }]}
-                >
-                  <Text style={[s.menuOptionText, { color: selected ? colors.text : colors.textMuted }]}>
-                    {opt.label}
-                  </Text>
-                  {selected && <CheckIcon color={colors.primary} />}
-                </Pressable>
-              );
-            })}
-          </View>
-        </Pressable>
-      </Modal>
-    </View>
+      <AnimatedModal visible={typeMenuOpen} onClose={() => setTypeMenuOpen(false)}>
+        <View style={[s.menuSheet, { backgroundColor: colors.surfaceElevated }]}>
+          <Text style={[s.menuTitle, { color: colors.textMuted }]}>Company type</Text>
+          {COMPANY_TYPE_OPTIONS.map((opt) => {
+            const selected = opt.value === form.companyType;
+            return (
+              <PressableScale
+                key={opt.value}
+                scaleTo={0.98}
+                onPress={() => {
+                  setForm((prev) => ({ ...prev, companyType: opt.value }));
+                  setTypeMenuOpen(false);
+                }}
+                style={[s.menuOption, selected && { backgroundColor: colors.surface }]}
+              >
+                <Text style={[s.menuOptionText, { color: selected ? colors.text : colors.textMuted }]}>
+                  {opt.label}
+                </Text>
+                {selected && <CheckIcon color={colors.primary} />}
+              </PressableScale>
+            );
+          })}
+        </View>
+      </AnimatedModal>
+    </Animated.View>
   );
 }
 
@@ -514,13 +540,6 @@ const s = StyleSheet.create({
   infoLabel: { fontSize: 10, fontWeight: "700", textTransform: "uppercase", marginBottom: 4 },
   infoValue: { fontSize: 12, fontWeight: "700" },
 
-  menuOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
   menuSheet: { width: "100%", maxWidth: 320, borderRadius: 16, padding: 10 },
   menuTitle: {
     fontSize: 11,

@@ -4,7 +4,6 @@ import {
   Keyboard,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +13,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarVisibility } from "@/store/TabBarVisibilityContext";
 import { useTheme } from "@/theme";
+import Reanimated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { listLayout, PressableScale, rowEntering, rowExiting } from "@/components/motion";
 import { ChevronLeftIcon, SendIcon } from "./icons";
 import { ChatMessage, ChatSession } from "./types";
 
@@ -105,6 +106,8 @@ export function ChatConversationView({
     () => [...session.messages, ...localOwnerMessages],
     [session.messages, localOwnerMessages],
   );
+  // Messages already there when the chat opened don't animate; new ones do.
+  const initialCount = useRef(messages.length);
 
   const title = getTitle(session);
   const canSend = replyText.trim().length > 0 && !isSending;
@@ -141,9 +144,9 @@ export function ChatConversationView({
     >
       {/* Header */}
       <View style={[s.header, { borderBottomColor: colors.border }]}>
-        <Pressable onPress={onBack} style={s.backBtn} hitSlop={8}>
+        <PressableScale onPress={onBack} scaleTo={0.85} style={s.backBtn} hitSlop={8} accessibilityLabel="Back">
           <ChevronLeftIcon color={colors.text} />
-        </Pressable>
+        </PressableScale>
         <View style={[s.avatar, { backgroundColor: colors.primaryLight }]}>
           <Text style={[s.avatarText, { color: colors.primary }]}>{title.charAt(0).toUpperCase()}</Text>
         </View>
@@ -155,8 +158,9 @@ export function ChatConversationView({
             <Text style={[s.takeoverLabel, { color: colors.warning }]}>Human takeover active</Text>
           )}
         </View>
-        <Pressable
+        <PressableScale
           onPress={handleToggleTakeover}
+          scaleTo={0.94}
           style={[
             s.takeoverBtn,
             { backgroundColor: isTakeover ? colors.warning + "22" : colors.surface },
@@ -166,17 +170,21 @@ export function ChatConversationView({
           <Text style={[s.takeoverBtnText, { color: isTakeover ? colors.warning : colors.text }]}>
             {isTakeover ? "Release" : "Take Over"}
           </Text>
-        </Pressable>
+        </PressableScale>
       </View>
 
       {/* Takeover banner */}
       {isTakeover && (
-        <View style={[s.banner, { backgroundColor: colors.warning + "1A", borderBottomColor: colors.border }]}>
+        <Reanimated.View
+          entering={rowEntering}
+          exiting={rowExiting}
+          style={[s.banner, { backgroundColor: colors.warning + "1A", borderBottomColor: colors.border }]}
+        >
           <View style={[s.bannerDot, { backgroundColor: colors.warning }]} />
           <Text style={[s.bannerText, { color: colors.warning }]}>
             AI is paused. You are replying as the owner.
           </Text>
-        </View>
+        </Reanimated.View>
       )}
 
       {/* Messages */}
@@ -184,16 +192,22 @@ export function ChatConversationView({
         {messages.map((msg, i) => {
           const isAssistant = msg.role === "assistant";
           return (
-            <View key={i} style={[s.msgRow, isAssistant ? s.msgRowRight : s.msgRowLeft]}>
+            <Reanimated.View
+              key={i}
+              // Only messages that arrive while the chat is open slide in.
+              entering={i >= initialCount.current ? rowEntering : undefined}
+              layout={listLayout}
+              style={[s.msgRow, isAssistant ? s.msgRowRight : s.msgRowLeft]}
+            >
               <View
                 style={[
                   s.bubble,
                   isAssistant
                     ? [s.assistantBubble, { backgroundColor: colors.surface, borderColor: colors.border }]
-                    : [s.userBubble, { backgroundColor: colors.secondary }],
+                    : [s.userBubble, { backgroundColor: colors.primary }],
                 ]}
               >
-                <Text style={[s.bubbleText, { color: isAssistant ? colors.text : colors.secondaryText }]}>{msg.content}</Text>
+                <Text style={[s.bubbleText, { color: isAssistant ? colors.text : colors.primaryText }]}>{msg.content}</Text>
               </View>
               <View style={[s.metaRow, isAssistant ? s.metaRowRight : s.metaRowLeft]}>
                 <Text style={[s.metaTime, { color: colors.textMuted }]}>{formatTimestamp(msg.timestamp)}</Text>
@@ -210,7 +224,7 @@ export function ChatConversationView({
                   </View>
                 )}
               </View>
-            </View>
+            </Reanimated.View>
           );
         })}
         {messages.length === 0 && (
@@ -219,19 +233,27 @@ export function ChatConversationView({
 
         {/* AI typing indicator */}
         {isAiTyping && (
-          <View style={[s.msgRow, s.msgRowRight]}>
+          <Reanimated.View
+            entering={FadeIn.duration(180)}
+            exiting={FadeOut.duration(140)}
+            style={[s.msgRow, s.msgRowRight]}
+          >
             <View style={[s.bubble, s.assistantBubble, { backgroundColor: colors.surface, borderColor: colors.border, flexDirection: "row", gap: 4 }]}>
               <TypingDot delay={0} />
               <TypingDot delay={150} />
               <TypingDot delay={300} />
             </View>
-          </View>
+          </Reanimated.View>
         )}
       </ScrollView>
 
       {/* Reply input — only while Take Over is active */}
       {isTakeover && (
-        <View style={[s.inputBar, { borderTopColor: colors.border, paddingBottom: inputBottomSpace }]}>
+        <Reanimated.View
+          entering={rowEntering}
+          exiting={rowExiting}
+          style={[s.inputBar, { borderTopColor: colors.border, paddingBottom: inputBottomSpace }]}
+        >
           <TextInput
             value={replyText}
             onChangeText={setReplyText}
@@ -242,14 +264,16 @@ export function ChatConversationView({
             textAlignVertical="top"
             editable={!isSending}
           />
-          <Pressable
+          <PressableScale
             onPress={handleSend}
             disabled={!canSend}
-            style={[s.sendBtn, { backgroundColor: canSend ? colors.secondary : colors.border }]}
+            scaleTo={0.86}
+            accessibilityLabel="Send reply"
+            style={[s.sendBtn, { backgroundColor: canSend ? colors.primary : colors.border }]}
           >
-            <SendIcon color={colors.secondaryText} />
-          </Pressable>
-        </View>
+            <SendIcon color={colors.primaryText} />
+          </PressableScale>
+        </Reanimated.View>
       )}
     </KeyboardAvoidingView>
   );

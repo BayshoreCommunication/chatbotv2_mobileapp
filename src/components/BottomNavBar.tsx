@@ -91,7 +91,7 @@ export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
   const { colors } = useTheme();
   const insets      = useSafeAreaInsets();
   const { hidden }  = useTabBarVisibility();
-  const ACTIVE_COLOR = colors.secondary; // Thunder Black in light mode, white in dark mode
+  const ACTIVE_COLOR = colors.primary; // Thunder Black in light mode, white in dark mode
 
   // Sliding indicator — moves to the active tab
   const screenWidth = Dimensions.get("window").width;
@@ -155,7 +155,7 @@ export function BottomNavBar({ state, navigation }: BottomTabBarProps) {
               isActive={isActive}
               activeColor={ACTIVE_COLOR}
               inactiveColor={colors.textMuted}
-              fillContentColor={colors.secondaryText}
+              fillContentColor={colors.primaryText}
               onPress={() => {
                 const event = navigation.emit({
                   type: "tabPress",

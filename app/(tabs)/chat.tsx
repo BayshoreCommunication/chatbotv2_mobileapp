@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Animated, { FadeIn, FadeInRight } from "react-native-reanimated";
 import { useTheme } from "@/theme";
 import { useAuth } from "@/store/AuthContext";
 import { ChatConversationView } from "@/components/chatHistory/ChatConversationView";
@@ -132,26 +133,30 @@ export default function ChatScreen() {
   if (selectedSession) {
     return (
       <SafeAreaView style={[s.safe, { backgroundColor: colors.background }]}>
-        <ChatConversationView
-          session={selectedSession}
-          isAiTyping={typingSessionId === selectedSession.session_id}
-          onBack={() => setSelectedSessionId(null)}
-          onToggleTakeover={handleToggleTakeover}
-          onSendOwnerReply={handleSendOwnerReply}
-        />
+        <Animated.View key="conversation" entering={FadeInRight.duration(260)} style={s.safe}>
+          <ChatConversationView
+            session={selectedSession}
+            isAiTyping={typingSessionId === selectedSession.session_id}
+            onBack={() => setSelectedSessionId(null)}
+            onToggleTakeover={handleToggleTakeover}
+            onSendOwnerReply={handleSendOwnerReply}
+          />
+        </Animated.View>
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={[s.safe, { backgroundColor: colors.background }]}>
-      <ChatSessionList
-        sessions={sessions}
-        selectedSessionId={selectedSessionId}
-        onSelect={setSelectedSessionId}
-        onRefresh={loadHistory}
-        loading={loading}
-      />
+      <Animated.View key="list" entering={FadeIn.duration(220)} style={s.safe}>
+        <ChatSessionList
+          sessions={sessions}
+          selectedSessionId={selectedSessionId}
+          onSelect={setSelectedSessionId}
+          onRefresh={loadHistory}
+          loading={loading}
+        />
+      </Animated.View>
     </SafeAreaView>
   );
 }

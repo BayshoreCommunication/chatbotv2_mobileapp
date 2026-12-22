@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   LayoutChangeEvent,
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,6 +14,14 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Reanimated from "react-native-reanimated";
+import {
+  AnimatedModal,
+  itemEntering,
+  PressableScale,
+  sectionEntering,
+  swapEntering,
+} from "@/components/motion";
 import Svg, { Circle, Ellipse, Path, Rect } from "react-native-svg";
 import { AnalyticsLineChart, ChartPoint } from "@/components/AnalyticsLineChart";
 import { SkeletonBlock } from "@/components/Skeleton";
@@ -23,10 +30,12 @@ import {
   DashboardSummary,
   ChartBucket,
   VisitorStats,
+  RecentSession,
   LeadCategory,
   getDashboardSummary,
   getDashboardChart,
   getDashboardVisitors,
+  getDashboardRecentSessions,
   getDashboardLeadCategories,
 } from "@/lib/dashboard";
 import {
@@ -83,6 +92,18 @@ function ClockIcon({ color }: { color: string }) {
     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={1.8} />
       <Path d="M12 7v5l3 3" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+function MessageIcon({ color }: { color: string }) {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-4 3v-3H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinejoin="round"
+      />
     </Svg>
   );
 }
@@ -195,6 +216,7 @@ export default function HomeScreen() {
   const [chartThisYear, setChartThisYear] = useState<ChartBucket[]>([]);
   const [chartLastYear, setChartLastYear] = useState<ChartBucket[]>([]);
   const [visitors, setVisitors] = useState<VisitorStats | null>(null);
+  const [recentSessions, setRecentSessions] = useState<RecentSession[]>([]);
   const [leadCategories, setLeadCategories] = useState<LeadCategory[]>([]);
   const [companyType, setCompanyType] = useState<string | null>(null);
   const [monthlyPrice, setMonthlyPrice] = useState(0);
@@ -210,12 +232,13 @@ export default function HomeScreen() {
     getSubscriptionStatus(companyId).then((res) => {
       if (res.ok) setMonthlyPrice(res.data.payment_amount);
     });
-    const [summaryRes, chartThisRes, chartLastRes, visitorsRes, leadCatRes] =
+    const [summaryRes, chartThisRes, chartLastRes, visitorsRes, recentRes, leadCatRes] =
       await Promise.all([
         getDashboardSummary(companyId),
         getDashboardChart(companyId, "monthly", 12, 0),
         getDashboardChart(companyId, "monthly", 12, 1),
         getDashboardVisitors(companyId),
+        getDashboardRecentSessions(companyId, 5),
         getDashboardLeadCategories(companyId, 8),
       ]);
 
@@ -223,6 +246,7 @@ export default function HomeScreen() {
     if (chartThisRes.ok) setChartThisYear(chartThisRes.data);
     if (chartLastRes.ok) setChartLastYear(chartLastRes.data);
     if (visitorsRes.ok) setVisitors(visitorsRes.data);
+    if (recentRes.ok) setRecentSessions(recentRes.data);
     if (leadCatRes.ok) setLeadCategories(leadCatRes.data);
   }, [companyId, accessToken]);
 
@@ -392,6 +416,28 @@ export default function HomeScreen() {
     },
   ];
 
+  // Recent activity — real session/lead events. No fake fallback rows: an
+  // empty state is shown instead of fabricated data when there's none yet.
+  const recentActivity = recentSessions.map((s) => ({
+    id: s.session_id,
+    title: s.lead_name
+      ? `${s.lead_name} — ${s.last_message.slice(0, 50)}`
+      : s.last_message.slice(0, 60) || "New conversation",
+    time: now !== null ? timeAgo(s.updated_at, now) : "",
+    Icon: s.lead_captured ? TrendingUpIcon : MessageIcon,
+  }));
+
+  // Bot performance — plain-language health metrics, mirroring the web
+  // dashboard's "Bot Performance" sidebar card.
+  const botPerformance = summary
+    ? [
+        { id: "kb", initials: `${summary.kb_score.toFixed(0)}%`, name: "Knowledge base ready", active: summary.kb_score > 50 },
+        { id: "returning", initials: fmt(visitors?.returning_visitors ?? 0), name: "Returning visitors", active: true },
+        { id: "messages", initials: fmt(summary.total_messages), name: "Messages exchanged", active: true },
+        { id: "trains", initials: String(summary.total_train_runs), name: "Times you've trained your bot", active: summary.total_train_runs > 0 },
+      ]
+    : [];
+
   const showSkeleton = loading;
 
   return (
@@ -404,16 +450,18 @@ export default function HomeScreen() {
         }
       >
         {/* ── Header ── */}
-        <View style={s.headerRow}>
+        <Reanimated.View entering={sectionEntering(0)} style={s.headerRow}>
           <View style={{ flex: 1 }}>
             <Text style={[s.headerTitle, { color: colors.text }]}>Analytics</Text>
             <Text style={[s.headerSubtitle, { color: colors.textMuted }]}>
               Track your chatbot's performance and activity
             </Text>
           </View>
-          <Pressable
+          <PressableScale
+            scaleTo={0.88}
             style={[s.bellBtn, { backgroundColor: colors.primaryLight }]}
             onPress={handleOpenNotifications}
+            accessibilityLabel="Notifications"
           >
             <BellIcon color={colors.primary} />
             {unreadCount > 0 && (
@@ -421,8 +469,8 @@ export default function HomeScreen() {
                 <Text style={s.badgeCount}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
               </View>
             )}
-          </Pressable>
-        </View>
+          </PressableScale>
+        </Reanimated.View>
 
         {/* ── Value delivered banner ── */}
         {showSkeleton ? (
@@ -453,6 +501,7 @@ export default function HomeScreen() {
           </View>
         ) : (
           showValueBanner && (
+          <Reanimated.View entering={swapEntering}>
           <LinearGradient
             colors={["#ECFDF5", "#EFF6FF"]}
             start={{ x: 0, y: 0 }}
@@ -502,6 +551,7 @@ export default function HomeScreen() {
               </View>
             </View>
           </LinearGradient>
+          </Reanimated.View>
           )
         )}
 
@@ -518,9 +568,10 @@ export default function HomeScreen() {
                   <SkeletonBlock style={{ width: 90, height: 12 }} />
                 </View>
               ))
-            : stats.map((stat) => (
-                <View
+            : stats.map((stat, i) => (
+                <Reanimated.View
                   key={stat.title}
+                  entering={itemEntering(i)}
                   style={[s.statCard, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
                 >
                   <View style={[s.statIconWrap, { backgroundColor: stat.tint }]}>
@@ -529,12 +580,15 @@ export default function HomeScreen() {
                   <Text style={[s.statValue, { color: colors.text }]}>{stat.value}</Text>
                   <Text style={[s.statTitle, { color: colors.text }]}>{stat.title}</Text>
                   <Text style={[s.statSubtitle, { color: colors.textMuted }]}>{stat.subtitle}</Text>
-                </View>
+                </Reanimated.View>
               ))}
         </View>
 
         {/* ── Chart card ── */}
-        <View style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+        <Reanimated.View
+          entering={sectionEntering(2)}
+          style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+        >
           <View style={[s.tabsRow, { borderBottomColor: colors.border }]}>
             <Pressable
               onPress={() => setSelectedTab("total-chat")}
@@ -573,7 +627,7 @@ export default function HomeScreen() {
           </View>
 
           <View style={s.periodRow}>
-            <Pressable onPress={() => setSelectedPeriod("year")} style={s.periodOption}>
+            <PressableScale scaleTo={0.96} onPress={() => setSelectedPeriod("year")} style={s.periodOption}>
               <View
                 style={[
                   s.radio,
@@ -582,8 +636,8 @@ export default function HomeScreen() {
                 ]}
               />
               <Text style={[s.periodText, { color: colors.textMuted }]}>This year</Text>
-            </Pressable>
-            <Pressable onPress={() => setSelectedPeriod("last-year")} style={s.periodOption}>
+            </PressableScale>
+            <PressableScale scaleTo={0.96} onPress={() => setSelectedPeriod("last-year")} style={s.periodOption}>
               <View
                 style={[
                   s.radio,
@@ -592,15 +646,15 @@ export default function HomeScreen() {
                 ]}
               />
               <Text style={[s.periodText, { color: colors.textMuted }]}>Last year</Text>
-            </Pressable>
+            </PressableScale>
           </View>
 
           {showSkeleton ? (
             <ChartSkeleton height={160} />
           ) : (
-            <AnalyticsLineChart animKey={chartAnimKey} data={chartData} color={colors.primary} />
+            <AnalyticsLineChart animKey={chartAnimKey} data={chartData} color={colors.secondary} />
           )}
-        </View>
+        </Reanimated.View>
 
         {/* ── What People Are Asking About ── */}
         {showSkeleton ? (
@@ -616,7 +670,10 @@ export default function HomeScreen() {
           </View>
         ) : (
           leadCategories.length > 0 && (
-          <View style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+          <Reanimated.View
+            entering={swapEntering}
+            style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+          >
             <Text style={[s.sectionTitle, { color: colors.text }]}>What People Are Asking About</Text>
             {leadCategories.map((cat) => {
               const maxCount = leadCategories[0]?.count || 1;
@@ -627,54 +684,118 @@ export default function HomeScreen() {
                     {cat.category}
                   </Text>
                   <View style={[s.barTrack, { backgroundColor: colors.surface }]}>
-                    <View style={[s.barFill, { width: `${widthPct}%`, backgroundColor: colors.primary }]} />
+                    <View style={[s.barFill, { width: `${widthPct}%`, backgroundColor: colors.secondary }]} />
                   </View>
                   <Text style={[s.barCount, { color: colors.text }]}>{cat.count}</Text>
                 </View>
               );
             })}
-          </View>
+          </Reanimated.View>
           )
         )}
 
+        {/* ── Recent Activity ── */}
+        <Reanimated.View
+          entering={sectionEntering(3)}
+          style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+        >
+          <Text style={[s.sectionTitle, { color: colors.text }]}>Recent Activity</Text>
+          {showSkeleton ? (
+            Array.from({ length: 3 }).map((_, i) => (
+              <View key={i} style={s.listRow}>
+                <SkeletonBlock style={{ width: 40, height: 40, borderRadius: 12 }} />
+                <View style={{ flex: 1, gap: 6 }}>
+                  <SkeletonBlock style={{ width: "80%", height: 13 }} />
+                  <SkeletonBlock style={{ width: "40%", height: 11 }} />
+                </View>
+              </View>
+            ))
+          ) : recentActivity.length === 0 ? (
+            <Text style={[s.emptyText, { color: colors.textMuted }]}>
+              No activity yet — it'll show up here once visitors start chatting.
+            </Text>
+          ) : (
+            recentActivity.map((n, i) => (
+              <Reanimated.View key={n.id} entering={itemEntering(i)} style={s.listRow}>
+                <View style={[s.listIconWrap, { backgroundColor: colors.surface }]}>
+                  <n.Icon color={colors.textMuted} />
+                </View>
+                <View style={s.listTextWrap}>
+                  <Text style={[s.listTitle, { color: colors.text }]} numberOfLines={1}>
+                    {n.title}
+                  </Text>
+                  <Text style={[s.listSubtitle, { color: colors.textMuted }]}>{n.time}</Text>
+                </View>
+              </Reanimated.View>
+            ))
+          )}
+        </Reanimated.View>
+
+        {/* ── Bot Performance ── */}
+        <Reanimated.View
+          entering={sectionEntering(4)}
+          style={[s.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+        >
+          <Text style={[s.sectionTitle, { color: colors.text }]}>Bot Performance</Text>
+          {showSkeleton ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <View key={i} style={s.listRow}>
+                <SkeletonBlock style={{ width: 40, height: 40, borderRadius: 12 }} />
+                <SkeletonBlock style={{ width: "50%", height: 13 }} />
+              </View>
+            ))
+          ) : (
+            botPerformance.map((u, i) => (
+              <Reanimated.View key={u.id} entering={itemEntering(i)} style={s.listRow}>
+                <View style={s.badgeWrap}>
+                  <View style={[s.metricBadge, { backgroundColor: colors.surface }]}>
+                    <Text style={[s.badgeText, { color: colors.text }]}>{u.initials}</Text>
+                  </View>
+                  <View
+                    style={[
+                      s.statusDot,
+                      { backgroundColor: u.active ? colors.success : colors.textMuted, borderColor: colors.surfaceElevated },
+                    ]}
+                  />
+                </View>
+                <Text style={[s.listTitle, { color: colors.text }]}>{u.name}</Text>
+              </Reanimated.View>
+            ))
+          )}
+        </Reanimated.View>
       </ScrollView>
 
       {/* ── Notifications modal ── */}
-      <Modal visible={notifOpen} animationType="slide" transparent onRequestClose={() => setNotifOpen(false)}>
-        <Pressable style={s.modalOverlay} onPress={() => setNotifOpen(false)}>
-          <Pressable
-            style={[s.modalSheet, { backgroundColor: colors.surfaceElevated }]}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <View style={s.modalHeader}>
-              <Text style={[s.sectionTitle, { color: colors.text, marginBottom: 0 }]}>Notifications</Text>
-              <Pressable onPress={() => setNotifOpen(false)}>
-                <Text style={{ color: colors.textMuted, fontSize: 13 }}>Close</Text>
-              </Pressable>
-            </View>
-            <ScrollView style={{ maxHeight: 420 }}>
-              {notifLoading ? (
-                <Text style={[s.emptyText, { color: colors.textMuted }]}>Loading…</Text>
-              ) : notifList.length === 0 ? (
-                <Text style={[s.emptyText, { color: colors.textMuted }]}>No notifications yet</Text>
-              ) : (
-                notifList.map((notification) => (
-                  <View key={notification.id} style={s.notifRow}>
-                    <View style={s.notifTitleRow}>
-                      <Text style={[s.listTitle, { color: colors.text }]}>{notification.title}</Text>
-                      {!notification.is_read && <View style={[s.dot, { backgroundColor: colors.primary }]} />}
-                    </View>
-                    <Text style={[s.listSubtitle, { color: colors.textMuted }]}>{notification.message}</Text>
-                    <Text style={[s.notifTime, { color: colors.textMuted }]}>
-                      {now !== null ? timeAgo(notification.created_at, now) : ""}
-                    </Text>
+      <AnimatedModal visible={notifOpen} placement="bottom" onClose={() => setNotifOpen(false)}>
+        <View style={[s.modalSheet, { backgroundColor: colors.surfaceElevated }]}>
+          <View style={s.modalHeader}>
+            <Text style={[s.sectionTitle, { color: colors.text, marginBottom: 0 }]}>Notifications</Text>
+            <Pressable onPress={() => setNotifOpen(false)}>
+              <Text style={{ color: colors.textMuted, fontSize: 13 }}>Close</Text>
+            </Pressable>
+          </View>
+          <ScrollView style={{ maxHeight: 420 }}>
+            {notifLoading ? (
+              <Text style={[s.emptyText, { color: colors.textMuted }]}>Loading…</Text>
+            ) : notifList.length === 0 ? (
+              <Text style={[s.emptyText, { color: colors.textMuted }]}>No notifications yet</Text>
+            ) : (
+              notifList.map((notification, i) => (
+                <Reanimated.View key={notification.id} entering={itemEntering(i)} style={s.notifRow}>
+                  <View style={s.notifTitleRow}>
+                    <Text style={[s.listTitle, { color: colors.text }]}>{notification.title}</Text>
+                    {!notification.is_read && <View style={[s.dot, { backgroundColor: colors.primary }]} />}
                   </View>
-                ))
-              )}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+                  <Text style={[s.listSubtitle, { color: colors.textMuted }]}>{notification.message}</Text>
+                  <Text style={[s.notifTime, { color: colors.textMuted }]}>
+                    {now !== null ? timeAgo(notification.created_at, now) : ""}
+                  </Text>
+                </Reanimated.View>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      </AnimatedModal>
     </SafeAreaView>
   );
 }
@@ -833,14 +954,47 @@ const s = StyleSheet.create({
   barFill: { height: "100%", borderRadius: 6 },
   barCount: { width: 24, fontSize: 12, fontWeight: "700", textAlign: "right" },
 
-  // Lists (notifications modal)
+  // Lists (activity / bot performance / notifications modal)
   sectionTitle: { fontSize: 16, fontWeight: "800", marginBottom: 14 },
+  listRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 12,
+  },
+  listIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  listTextWrap: { flex: 1 },
   listTitle: { fontSize: 13, fontWeight: "600" },
   listSubtitle: { fontSize: 11, marginTop: 2 },
   emptyText: { fontSize: 12, textAlign: "center", paddingVertical: 12 },
 
+  // Bot performance badges
+  badgeWrap: { width: 40, height: 40 },
+  metricBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: { fontSize: 11, fontWeight: "800" },
+  statusDot: {
+    position: "absolute",
+    bottom: -2,
+    right: -2,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+  },
+
   // Notifications modal
-  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" },
   modalSheet: { borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, paddingBottom: 32 },
   modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
   notifRow: { paddingVertical: 10, borderBottomWidth: 0 },
