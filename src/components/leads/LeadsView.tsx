@@ -168,9 +168,6 @@ export function LeadsView() {
       <LeadDetailsView
         lead={selectedLead}
         onBack={() => setSelectedLeadId(null)}
-        onDelete={() =>
-          handleDelete(selectedLead.id, () => setSelectedLeadId(null))
-        }
         onToggleContacted={(next) => handleToggleContacted(selectedLead, next)}
       />
     );

@@ -65,12 +65,10 @@ function formatAppointment(iso: string | null): { label: string; isPast: boolean
 export function LeadDetailsView({
   lead,
   onBack,
-  onDelete,
   onToggleContacted,
 }: {
   lead: Lead;
   onBack: () => void;
-  onDelete: () => void;
   onToggleContacted: (next: boolean) => Promise<void>;
 }) {
   const { colors } = useTheme();
