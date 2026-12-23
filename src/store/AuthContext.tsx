@@ -2,8 +2,8 @@ import * as SecureStore from "expo-secure-store";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { getExpoPushToken, registerDeviceToken, unregisterDeviceToken } from "@/lib/pushNotifications";
 
-const STORAGE_KEY_TOKEN = "bayai_access_token";
-const STORAGE_KEY_USER  = "bayai_user";
+const STORAGE_KEY_TOKEN = "goconverto_access_token";
+const STORAGE_KEY_USER  = "goconverto_user";
 
 export type AuthUser = {
   id:    string;

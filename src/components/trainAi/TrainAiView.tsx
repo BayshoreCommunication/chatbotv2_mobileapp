@@ -738,6 +738,7 @@ const s = StyleSheet.create({
   cardDescription: { fontSize: 12, lineHeight: 18, marginBottom: 14 },
 
   formInput: {
+    letterSpacing: 0,
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
@@ -810,6 +811,7 @@ const s = StyleSheet.create({
   missingField: { marginBottom: 10 },
   inputLabel: { fontSize: 12, fontWeight: "700", marginBottom: 6 },
   missingInput: {
+    letterSpacing: 0,
     borderWidth: 1,
     borderColor: "#FDE68A",
     backgroundColor: "#fff",

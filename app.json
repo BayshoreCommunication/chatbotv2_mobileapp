@@ -1,9 +1,10 @@
 {
   "expo": {
     "name": "Go Converto",
-    "slug": "bayai-mobile",
+    "slug": "goconverto",
+    "owner": "goconvertos-team",
     "version": "1.0.0",
-    "scheme": "bayai",
+    "scheme": "goconverto",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -16,14 +17,14 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.bayai.mobile"
+      "bundleIdentifier": "com.goconverto.app"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/logo/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
       },
-      "package": "com.bayai.mobile",
+      "package": "com.goconverto.app",
       "edgeToEdgeEnabled": true
     },
     "web": {
@@ -63,7 +64,7 @@
         "origin": false
       },
       "eas": {
-        "projectId": "5ecc35ce-8669-4e40-9c32-59197398e13d"
+        "projectId": "085e017a-ea22-476b-a9da-570af6c125ef"
       }
     }
   }

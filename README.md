@@ -1,113 +1,58 @@
-# BayAI — Mobile App
+# Go Converto — Mobile App
 
-BayAI assistant platform built with **React Native + Expo + TypeScript**.
-No UI library — just React Native primitives + `StyleSheet` + a small design-token system.
+The mobile app for [Go Converto](https://www.goconverto.com), the AI chatbot platform for businesses.
+Business owners and their team can follow conversations, leads and chatbot training from their phone.
+The web app is at https://www.goconverto.com.
 
----
-
-## Stack
-
-| Concern | Choice |
-|---------|--------|
-| Runtime | Expo SDK 54 (New Architecture, Hermes) |
-| Routing | `expo-router` (file-based) |
-| Language | TypeScript (strict) |
-| Styling | `StyleSheet.create` + theme tokens |
-| State (auth) | React Context (`AuthContext`) + `AsyncStorage` |
-| State (theme) | React Context (`ThemeContext`) — light/dark/system |
-| Animations | `react-native` Animated API |
-| Safe area | `react-native-safe-area-context` |
-| SVG Icons | `react-native-svg` (custom components) |
-| Gradients | `expo-linear-gradient` |
-| Date Picker | `@react-native-community/datetimepicker` |
+Built with **Expo SDK 54 + React Native + TypeScript** and `expo-router`.
 
 ---
 
-## Features
+## Screens
 
-- **Splash Screen** — Animated branded splash with logo, progress bar and footer
-- **Authentication** — Phone number login
-- **Period Tracker** — Home dashboard with interactive cycle calendar
-- **Learn** — Featured stories and articles with filter pills
-- **Find a Specialist** — Doctor search with filters and chat cards
-- **Chat** — Messaging screen with healthcare providers
-- **Settings** — Theme toggle (light/dark/system), account management, sign out
-- **Dark Mode** — Full dark mode support across all screens
-
----
-
-## Brand Colors
-
-| Name | Hex |
+| Tab | What it does |
 |---|---|
-| Primary Blue | `#1447E6` |
-| White | `#FFFFFF` |
-| Black | `#000000` |
+| Dashboard | Stats, charts and notifications |
+| Chat | Live chat history across Website, Messenger, Instagram and WhatsApp |
+| Leads | Collected leads, lead details and lead email notifications |
+| AI | Train the chatbot (knowledge base, website, FAQs) |
+| Settings | Account, company profile, team access, theme |
+
+Sign-in uses an email code. New accounts are created on the web at https://www.goconverto.com.
 
 ---
 
-## Folder layout
-
-```
-mobile-app/
-├── app/                        # expo-router screens
-│   ├── _layout.tsx             # root navigator + providers
-│   ├── index.tsx               # auth routing entry point
-│   ├── login.tsx               # phone number login
-│   └── (tabs)/
-│       ├── index.tsx           # Period Tracker Dashboard
-│       ├── learn.tsx           # Articles & stories
-│       ├── help.tsx            # Find a Specialist
-│       ├── chat.tsx            # Chat screen
-│       └── settings.tsx        # App settings
-├── src/
-│   ├── components/             # NavIcon, BottomNavBar, AppSplashScreen
-│   ├── store/                  # AuthContext.tsx
-│   └── theme/                  # colors.ts, ThemeContext.tsx
-├── assets/
-│   └── logo/                   # app logo assets
-├── app.json
-└── package.json
-```
-
-Import alias `@/*` → `src/*`.
-
----
-
-## Getting Started
+## Getting started
 
 ```bash
-cd mobile-app
 npm install
 npx expo start
 ```
 
-Then:
-- Scan the **QR code** with **Expo Go** app on your iPhone/Android
-- Press `a` for Android emulator
-- Press `i` for iOS simulator (macOS only)
+Set the API URL in `.env` (gitignored):
 
-### Test Credentials
 ```
-Any phone number (min 7 digits)
+EXPO_PUBLIC_API_URL=https://api.bayshorecommunication.com
 ```
 
 ---
 
-## Native Builds (EAS)
+## Builds (EAS)
+
+The Expo project is `@goconvertos-team/goconverto`.
+
+| | |
+|---|---|
+| App name | Go Converto |
+| iOS bundle ID / Android package | `com.goconverto.app` |
+| URL scheme | `goconverto://` |
 
 ```bash
-npm i -g eas-cli
-eas login
-eas build --platform android   # Free — generates APK
-eas build --platform ios        # Requires Apple Developer account ($99/yr)
+npx eas-cli login                                   # use the goconvertos-team account
+npx eas-cli build --platform android --profile preview      # installable APK
+npx eas-cli build --platform all --profile production       # store builds
+npx eas-cli submit --platform all                            # upload to the stores
 ```
 
----
-
-## Environment
-
-Set your API URL in `.env`:
-```
-EXPO_PUBLIC_API_URL=http://192.168.1.x:5000
-```
+`eas.json` sets `EXPO_PUBLIC_API_URL` for every build profile, since `.env` is not uploaded.
+iOS builds need an Apple Developer account; EAS asks you to sign in to it the first time.

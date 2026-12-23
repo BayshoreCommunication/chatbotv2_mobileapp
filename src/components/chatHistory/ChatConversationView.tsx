@@ -346,6 +346,7 @@ const s = StyleSheet.create({
     borderTopWidth: 1,
   },
   input: {
+    letterSpacing: 0,
     flex: 1,
     fontSize: 14,
     borderRadius: 20,

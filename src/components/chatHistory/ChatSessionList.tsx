@@ -223,7 +223,7 @@ const s = StyleSheet.create({
     height: 42,
     marginBottom: 10,
   },
-  searchInput: { flex: 1, fontSize: 14, height: "100%" },
+  searchInput: { letterSpacing: 0, flex: 1, fontSize: 14, height: "100%" },
 
   sortRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sortLabel: { fontSize: 13 },

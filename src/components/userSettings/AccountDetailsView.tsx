@@ -517,6 +517,7 @@ const s = StyleSheet.create({
   fieldValueWrap: { flexShrink: 1, maxWidth: "62%", alignItems: "flex-end" },
   fieldValue: { fontSize: 13, fontWeight: "600", textAlign: "right" },
   input: {
+    letterSpacing: 0,
     minWidth: 150,
     borderWidth: 1,
     borderRadius: 10,

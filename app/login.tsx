@@ -1,3 +1,4 @@
+import { config } from "@/constants/config";
 import { useAuth } from "@/store/AuthContext";
 import { useTheme } from "@/theme";
 import { LinearGradient } from "expo-linear-gradient";
@@ -7,6 +8,7 @@ import {
   ActivityIndicator,
   Animated,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -494,6 +496,16 @@ export default function LoginScreen() {
 
           {/* ── Footer note ── */}
           <Text style={[s.footNote, { color: colors.textMuted }]}>
+            {"Don't have an account? "}
+            <Text
+              style={{ color: blueDark, fontWeight: "700" }}
+              onPress={() => Linking.openURL(config.webUrl)}
+              accessibilityRole="link"
+            >
+              Sign up at goconverto.com
+            </Text>
+          </Text>
+          <Text style={[s.footNote, { color: colors.textMuted, marginTop: 6 }]}>
             Protected by secure, encrypted sign-in.
           </Text>
         </ScrollView>
@@ -566,7 +578,7 @@ const s = StyleSheet.create({
     height: 52,
     paddingHorizontal: 14,
   },
-  input: { flex: 1, fontSize: 15, height: "100%" },
+  input: { letterSpacing: 0, flex: 1, fontSize: 15, height: "100%" },
 
   // OTP step
   shieldWrap: { alignItems: "center", marginBottom: 20 },
