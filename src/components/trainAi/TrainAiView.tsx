@@ -617,7 +617,7 @@ export function TrainAiView() {
           </PressableScale>
           {updatesLeft !== null && updatesLeft <= 0 && (
             <Text style={[s.limitText, { color: colors.danger }]}>
-              Training limit reached. Upgrade your plan to continue retraining.
+              Training limit reached for your current plan.
             </Text>
           )}
         </>

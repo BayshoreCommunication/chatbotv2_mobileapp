@@ -43,7 +43,7 @@ The Expo project is `@goconvertos-team/goconverto`.
 
 | | |
 |---|---|
-| App name | Go Converto |
+| App name | Goconverto |
 | iOS bundle ID / Android package | `com.goconverto.app` |
 | URL scheme | `goconverto://` |
 

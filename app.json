@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Go Converto",
+    "name": "Goconverto",
     "slug": "goconverto",
     "owner": "goconvertos-team",
     "version": "1.0.0",
@@ -16,8 +16,11 @@
       "**/*"
     ],
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.goconverto.app"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.goconverto.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {

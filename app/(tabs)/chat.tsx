@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeInRight } from "react-native-reanimated";
 import { useTheme } from "@/theme";
@@ -27,6 +28,7 @@ export default function ChatScreen() {
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const hasLoadedOnceRef = useRef(false);
+  const { sessionId: deepLinkSessionId } = useLocalSearchParams<{ sessionId?: string }>();
 
   const loadHistory = useCallback(async () => {
     if (!companyId || !accessToken) return;
@@ -53,6 +55,18 @@ export default function ChatScreen() {
     });
     return [...live, ...merged];
   }, [fetchedSessions, liveSessions]);
+
+  // Opened via a tapped "new chat" push notification (?sessionId=...) — open
+  // that conversation once it is in the list.
+  // Only once per link, so live updates don't reopen it after the user goes back.
+  const openedDeepLinkRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!deepLinkSessionId || openedDeepLinkRef.current === deepLinkSessionId) return;
+    if (sessions.some((s) => s.session_id === deepLinkSessionId)) {
+      openedDeepLinkRef.current = deepLinkSessionId;
+      setSelectedSessionId(deepLinkSessionId);
+    }
+  }, [deepLinkSessionId, sessions]);
 
   const selectedSession = useMemo(
     () => sessions.find((s) => s.session_id === selectedSessionId) ?? null,

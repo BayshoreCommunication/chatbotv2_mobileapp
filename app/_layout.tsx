@@ -49,6 +49,8 @@ function useNotificationRouting() {
     const route = (data: Record<string, unknown> | undefined) => {
       if (data?.lead_id) {
         router.push(`/(tabs)/leads?leadId=${data.lead_id}` as never);
+      } else if (data?.session_id) {
+        router.push(`/(tabs)/chat?sessionId=${data.session_id}` as never);
       } else {
         router.push("/(tabs)" as never);
       }

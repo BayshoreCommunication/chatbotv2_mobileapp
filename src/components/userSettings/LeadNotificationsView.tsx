@@ -327,7 +327,7 @@ export function LeadNotificationsView() {
             🔒 Send new leads to up to {max_emails} more emails, such as your sales team.
           </Text>
           <Text style={[s.hint, { color: colors.textMuted }]}>
-            Available on the Professional and Advanced plans. You can upgrade at goconverto.com.
+            Available on the Professional and Advanced plans.
           </Text>
         </Animated.View>
       )}
