@@ -1,0 +1,20 @@
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+.DS_Store
+.env*
+!.env.example
+android/
+ios/
+.expo-shared/
+expo-env.d.ts
+
+# local signing credentials
+credentials.json
+credentials/
+
+# not needed in EAS builds
+store/
+.github/

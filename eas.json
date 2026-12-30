@@ -37,6 +37,10 @@
         "ascApiKeyPath": "/Users/swop/.goconverto-keys/AuthKey_376WJ8PCY3.p8",
         "ascApiKeyIssuerId": "bcb1172d-7b36-4be0-b9d0-4e7f4ee1e5b5",
         "ascApiKeyId": "376WJ8PCY3"
+      },
+      "android": {
+        "track": "alpha",
+        "releaseStatus": "completed"
       }
     }
   }

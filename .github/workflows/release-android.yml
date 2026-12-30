@@ -1,0 +1,60 @@
+name: Release Android
+
+# Every push to main builds a new Android App Bundle on EAS and sends it to
+# the Google Play closed testing track. Store notes and docs don't trigger it.
+#
+# Needs two things set up once (see store/google-play/auto-deploy.md):
+#   - GitHub secret EXPO_TOKEN (an Expo access token for goconvertos-team)
+#   - a Google Play service account key uploaded to EAS for submissions
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "store/**"
+      - "**/*.md"
+      - ".github/**"
+  workflow_dispatch:
+
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+
+jobs:
+  build-and-submit:
+    name: Build on EAS and submit to Google Play
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Skip until EXPO_TOKEN is set
+        if: env.EXPO_TOKEN == ''
+        run: echo "::notice::EXPO_TOKEN secret is not set yet; skipping the Android release."
+
+      - name: Check out code
+        if: env.EXPO_TOKEN != ''
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        if: env.EXPO_TOKEN != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up EAS
+        if: env.EXPO_TOKEN != ''
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ env.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        if: env.EXPO_TOKEN != ''
+        run: npm ci
+
+      - name: Build and submit
+        if: env.EXPO_TOKEN != ''
+        env:
+          EAS_BUILD_NO_EXPO_GO_WARNING: "true"
+        run: eas build --platform android --profile production --auto-submit --non-interactive --no-wait
