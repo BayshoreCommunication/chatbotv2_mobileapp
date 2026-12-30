@@ -2,21 +2,67 @@ import { Text } from "@/components";
 import { PressableScale, sectionEntering } from "@/components/motion";
 import { AccountDetailsView } from "@/components/userSettings/AccountDetailsView";
 import { config } from "@/constants/config";
+import { api } from "@/lib/api";
 import { useAuth } from "@/store/AuthContext";
 import { useTheme } from "@/theme";
 import { useRouter } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Alert, Linking, ScrollView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function SettingsScreen() {
   const { colors, setMode, mode } = useTheme();
-  const { logout } = useAuth();
+  const { logout, user, accessToken } = useAuth();
   const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
 
   const handleLogout = async () => {
     await logout();
     router.replace("/login");
+  };
+
+  const deleteAccount = async () => {
+    if (!accessToken) return;
+    setDeleting(true);
+    const res = await api<{ ok: boolean }>("/api/v1/account/delete", {
+      method: "POST",
+      token: accessToken,
+      body: {},
+    });
+    setDeleting(false);
+    if (!res.ok) {
+      Alert.alert("Could not delete account", res.message);
+      return;
+    }
+    await logout();
+    router.replace("/login");
+    Alert.alert(
+      "Account deleted",
+      "Your account is closed and your subscription is cancelled. All your data will be permanently deleted within 30 days."
+    );
+  };
+
+  const confirmDeleteAccount = () => {
+    if (user?.isTeamMember) {
+      Alert.alert(
+        "Only the owner can delete this account",
+        "Ask the account owner to delete the account, or ask them to remove you from the team.",
+        [
+          { text: "OK" },
+          { text: "More info", onPress: () => Linking.openURL(`${config.webUrl}/delete-account`) },
+        ]
+      );
+      return;
+    }
+    Alert.alert(
+      "Delete your account?",
+      "This closes your Goconverto account and cancels your subscription right away. Your chatbot, conversations, leads, knowledge base and team access will be permanently deleted within 30 days. This cannot be undone after that.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete account", style: "destructive", onPress: deleteAccount },
+      ]
+    );
   };
 
   return (
@@ -101,6 +147,24 @@ export default function SettingsScreen() {
           </Text>
         </PressableScale>
 
+        {/* Delete account */}
+        <PressableScale
+          onPress={confirmDeleteAccount}
+          disabled={deleting}
+          scaleTo={0.97}
+          accessibilityRole="button"
+          accessibilityLabel="Delete account"
+          style={[s.card, s.deleteBtn, { borderColor: colors.border }]}
+        >
+          {deleting ? (
+            <ActivityIndicator color="#ef4444" />
+          ) : (
+            <Text style={{ color: "#ef4444", fontWeight: "600", fontSize: 14, textAlign: "center" }}>
+              Delete Account
+            </Text>
+          )}
+        </PressableScale>
+
         {/* About */}
         <Text
           variant="caption"
@@ -131,6 +195,12 @@ const s = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
+  },
+  deleteBtn: {
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "transparent",
   },
   row: { flexDirection: "row", gap: 10 },
   modeBtn: {

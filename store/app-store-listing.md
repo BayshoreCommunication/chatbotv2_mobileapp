@@ -62,24 +62,16 @@ First release of the Goconverto mobile app.
 | Field | Value |
 |---|---|
 | Sign-in required | Yes |
-| User name | (the review account email, see below) |
-| Password | (the fixed 6-digit code, see below) |
+| User name | developer@goconverto.com |
+| Password | the fixed 6-digit code set in the server `.env` (`APP_REVIEW_OTP`) |
 | Contact | your name, phone and email |
 
 Notes for the reviewer:
 
-> Goconverto uses passwordless sign-in. Enter the email above and tap "Send Code", then enter the 6-digit code given in the Password field. No email access is needed for this demo account.
+> Goconverto uses passwordless sign-in. Enter the email above and tap "Send Code", then enter the 6-digit code given in the Password field. No email access is needed for this demo account. Request a new code each time you sign in.
 > Accounts are created on our website (www.goconverto.com); the app is for existing business customers. The app contains no purchases.
 
-The review account has to exist before you submit:
-
-1. Sign up at www.goconverto.com with an email you control (for example review@goconverto.com), set up a chatbot and add some sample chats and leads so the app is not empty.
-2. On the server, add to the backend `.env` and restart the API:
-   ```
-   APP_REVIEW_EMAIL=review@goconverto.com
-   APP_REVIEW_OTP=<any 6 digits>
-   ```
-   Only that email skips the sign-in email and uses this code; everyone else is unchanged.
+The review account is ready: developer@goconverto.com has a trained chatbot, chats and leads, and a complimentary Professional plan until December 2027. The server `.env` has `APP_REVIEW_EMAIL` and `APP_REVIEW_OTP` set, so only that email skips the sign-in email and uses the fixed code.
 
 ## App Privacy (Data types)
 
@@ -106,10 +98,10 @@ Already set in the app (`usesNonExemptEncryption: false`). App Store Connect wil
 
 Required: iPhone 6.9" (1320 x 2868 or 1290 x 2796), 3 to 10 images. iPad is not needed (the app is iPhone only).
 
-Take them on the iPhone 17 Pro Max simulator, signed in to the review account, with `Cmd + S`:
-1. Dashboard
-2. Chat list
-3. A conversation
-4. Leads list
-5. Lead details
-6. Train AI
+Ready in `store/screenshots/` (1320 x 2868), upload in this order:
+1. `01-dashboard.png`
+2. `02-chat.png`
+3. `03-leads.png` (lead phone numbers blurred)
+4. `04-train-ai.png`
+5. `05-settings.png` (contact email blurred)
+6. `06-login.png`

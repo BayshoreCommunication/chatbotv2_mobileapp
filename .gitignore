@@ -10,3 +10,7 @@ android/
 ios/
 .expo-shared/
 expo-env.d.ts
+
+# local signing credentials
+credentials.json
+credentials/

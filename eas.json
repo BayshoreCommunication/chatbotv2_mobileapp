@@ -23,10 +23,21 @@
     },
     "production": {
       "extends": "base",
-      "autoIncrement": true
+      "autoIncrement": true,
+      "ios": {
+        "credentialsSource": "local"
+      }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "6851550912",
+        "appleTeamId": "UY226DNH5Z",
+        "ascApiKeyPath": "/Users/swop/.goconverto-keys/AuthKey_376WJ8PCY3.p8",
+        "ascApiKeyIssuerId": "bcb1172d-7b36-4be0-b9d0-4e7f4ee1e5b5",
+        "ascApiKeyId": "376WJ8PCY3"
+      }
+    }
   }
 }
